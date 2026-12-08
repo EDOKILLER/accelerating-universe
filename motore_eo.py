@@ -1,10 +1,11 @@
 # -*- coding: utf-8 -*-
 """
-L'universo che accelera 1.3 – motore dei calcoli (senza finestra)
+L'universo che accelera 1.4 – motore dei calcoli (senza finestra)
 © 2026 Edoardo Battistel · licenza BSD-3
 
 Dati: Pantheon+ (Scolnic et al. 2022, Brout et al. 2022) con la matrice di covarianza STAT+SYS;
-DESI DR2 BAO (file gaussiani distribuiti con Cobaya). Solo numpy (+ matplotlib per i grafici).
+DESI DR2 BAO (file gaussiani distribuiti con Cobaya). Dalla 1.4 anche Union3, DES-Dovekie e i «distance priors»
+del fondo cosmico di Planck 2018 per l'energia oscura che cambia (w0–wa). Solo numpy (+ matplotlib per i grafici).
 Risultati scientifici e grafici in inglese; messaggi in italiano.
 """
 import csv
@@ -18,11 +19,11 @@ from pathlib import Path
 
 import numpy as np
 
-VERSIONE = "1.3"
+VERSIONE = "1.4"
 FIRMA = "© 2026 Edoardo Battistel"
 DATI = Path.home() / "Scrivania" / "Astronomia" / "Energia_oscura"
 RISULTATI = DATI / "Risultati"
-UA = "Astropy-EnergiaOscura/1.3 (programma personale)"
+UA = "Astropy-EnergiaOscura/1.4 (programma personale)"
 C_KMS = 299792.458
 GYR = 977.792          # 1/(km/s/Mpc) in miliardi di anni
 REPO = "https://raw.githubusercontent.com/PantheonPlusSH0ES/DataRelease/main/Pantheon%2B_Data/4_DISTANCES_AND_COVAR/"
@@ -30,6 +31,13 @@ FILE_DAT = "Pantheon+SH0ES.dat"
 FILE_COV = "Pantheon+SH0ES_STAT+SYS.cov"
 DESI_URL = "https://raw.githubusercontent.com/CobayaSampler/bao_data/master/desi_bao_dr2/"
 DESI_FILE = ("desi_gaussian_bao_ALL_GCcomb_mean.txt", "desi_gaussian_bao_ALL_GCcomb_cov.txt")
+SN_URL = "https://raw.githubusercontent.com/CobayaSampler/sn_data/master/"
+# altri campioni di supernove (1.4): nome → (sottocartella di confronti, file nel deposito sn_data di Cobaya)
+ALTRI_SN = {
+    "Union3": ("union3", ("Union3/lcparam_full.txt", "Union3/mag_covmat.txt")),
+    "DES-Dovekie": ("des_dovekie", ("DES-Dovekie/DES-Dovekie_HD.csv", "DES-Dovekie/covtot_inv_000.npz")),
+}
+COLORI_SN = {"Pantheon+": "#f59e0b", "Union3": "#22c55e", "DES-Dovekie": "#a855f7"}
 Z_MIN = 0.01           # come Brout+2022 per la cosmologia con le sole supernove
 
 SONDAGGI = {1: "SDSS", 4: "SNLS", 5: "CSP", 10: "DES", 15: "Pan-STARRS1", 18: "CNIa0.02", 50: "LOWZ/JRK07",
@@ -43,12 +51,23 @@ PUBBLICATI = {
     "h0": (73.5, 1.1, "Brout et al. 2022, with SH0ES Cepheid hosts"),
     "h0_planck": (67.4, 0.5, "Planck 2018 VI, flat ΛCDM"),
     "om_planck": (0.315, 0.007, "Planck 2018 VI, flat ΛCDM"),
+    "om_union3": (0.356, 0.027, "Rubin et al. 2023 (Union3/UNITY1.5), flat ΛCDM"),
+    "om_dovekie": (0.330, 0.015, "Popovic et al. 2025 (DES-Dovekie), flat ΛCDM"),
+    # w0–wa piatto, DESI + CMB + supernove (DESI DR2 II, tabella V; DES-Dovekie: Popovic et al. 2025)
+    "w0wa_Pantheon+": ((-0.838, 0.055), (-0.62, 0.21), "DESI DR2 + CMB + Pantheon+ (DESI 2025, Table V)"),
+    "w0wa_Union3": ((-0.667, 0.088), (-1.09, 0.29), "DESI DR2 + CMB + Union3 (DESI 2025, Table V)"),
+    "w0wa_DES-Dovekie": ((-0.803, 0.054), (-0.72, 0.21), "DESI DR2 + CMB (Planck+ACT+SPT) + DES-Dovekie (Popovic 2025)"),
+    "w0wa_cmb": ((-0.42, 0.21), (-1.75, 0.58), "DESI DR2 + CMB (DESI 2025, Table V)"),
 }
 FONTI = [
     "Pantheon+: Scolnic et al. 2022, ApJ 938, 113; Brout et al. 2022, ApJ 938, 110 (github.com/PantheonPlusSH0ES/DataRelease)",
     "SH0ES Cepheid distances: Riess et al. 2022, ApJL 934, L7",
     "DESI DR2 BAO: DESI Collaboration 2025 (Gaussian likelihood files from github.com/CobayaSampler/bao_data)",
     "Planck 2018 results VI: Planck Collaboration 2020, A&A 641, A6",
+    "Union3: Rubin et al. 2023, arXiv:2311.12098; DES-Dovekie: Popovic et al. 2025, MNRAS (arXiv:2511.07517) "
+    "(files from github.com/CobayaSampler/sn_data)",
+    "CMB distance priors (R, l_A, ω_b) from Planck 2018 TT,TE,EE+lowE: Chen, Huang & Wang 2019, JCAP 02, 028",
+    "BAO sound horizon fit r_d(ω_b, ω_cb): DESI DR2 Results II (2025)",
     "Host images: DESI Legacy Imaging Surveys DR10 (Dey et al. 2019); DSS2 via SkyView",
 ]
 # Ω_tot misurato da Edoardo con «Le note del Big Bang» 1.4 (picchi dello spettro di Planck)
@@ -96,6 +115,17 @@ def controlla_file(cartella, avvisa=print, rete=True):
                 except Exception as e:  # noqa: BLE001
                     avvisa(f"{nome}: {type(e).__name__}: {e}")
             mancano.append(nome)
+    for nome_c, (sotto, files) in ALTRI_SN.items():
+        for rel in files:
+            p = cartella / "confronti" / sotto / Path(rel).name
+            if not p.exists() or p.stat().st_size < 500:
+                if rete:
+                    try:
+                        _scarica(SN_URL + rel, p, avvisa, timeout=90)
+                        continue
+                    except Exception as e:  # noqa: BLE001
+                        avvisa(f"{nome_c}: {type(e).__name__}: {e}")
+                mancano.append(Path(rel).name)
     return mancano
 
 
@@ -108,6 +138,7 @@ class Dati:
         self.col = {}
         self.C = None
         self.desi = None
+        self.altri = {}          # 1.4: Union3, DES-Dovekie (oggetti Campione)
         self.cartella = None
         self.mancano = []
 
@@ -117,7 +148,8 @@ class Dati:
     def riassunto(self):
         nu = len(set(self.col["CID"])) if self.n else 0
         return (f"{self.n} curve di luce di {nu} supernove, z {self['zHD'].min():.4f}–{self['zHD'].max():.2f}, "
-                f"{int(self['IS_CALIBRATOR'].sum())} con le Cefeidi" + (", DESI BAO" if self.desi else ""))
+                f"{int(self['IS_CALIBRATOR'].sum())} con le Cefeidi" + (", DESI BAO" if self.desi else "") +
+                "".join(f", {k} ({v.n})" for k, v in self.altri.items()))
 
 
 def leggi_dat(p):
@@ -175,6 +207,74 @@ def leggi_desi(cartella):
     return {"z": np.array(z), "val": np.array(val), "tipo": tipo, "C": C, "Ci": np.linalg.inv(C)}
 
 
+class Campione:
+    """Un campione di supernove già ridotto a moduli di distanza (o magnitudini) con l'inversa della covarianza.
+    Lo zero (M, oppure H0 supposto dagli autori) si marginalizza analiticamente come per Pantheon+."""
+
+    def __init__(self, nome, z, zh, m, Ci):
+        self.nome, self.z, self.zh, self.m, self.Ci = nome, np.asarray(z, float), np.asarray(zh, float), \
+            np.asarray(m, float), Ci
+        self.somma = float(Ci.sum())
+        self.n = len(self.z)
+
+    def chi2_dm(self, dm):
+        """dm: distanze trasverse in unità di c/H0, (n,) oppure (k, n) per k modelli insieme."""
+        with np.errstate(invalid="ignore", divide="ignore"):
+            r = self.m - 5 * np.log10((1 + self.zh) * dm)
+        if r.ndim == 1:
+            if not np.all(np.isfinite(r)):
+                return np.inf
+            a = self.Ci @ r
+            return float(r @ a - a.sum() ** 2 / self.somma)
+        a = r @ self.Ci
+        c = np.einsum("ij,ij->i", r, a) - a.sum(1) ** 2 / self.somma
+        return np.where(np.all(np.isfinite(r), axis=1), c, np.inf)
+
+    def chi2(self, om, ol, w=-1.0):
+        return self.chi2_dm(distanza_trasversa(self.z, om, ol, w))
+
+
+def leggi_union3(cartella):
+    """Union3 (Rubin+2023): 22 punti «spline» in z con la loro covarianza 22×22."""
+    cartella = Path(cartella)
+    pl, pc = cartella / "lcparam_full.txt", cartella / "mag_covmat.txt"
+    if not (pl.exists() and pc.exists()):
+        return None
+    r = [x.split() for x in pl.read_text().splitlines() if x.strip() and not x.startswith("#")]
+    z = [float(x[1]) for x in r]
+    zh = [float(x[2]) for x in r]
+    mb = [float(x[4]) for x in r]
+    dmb = np.array([float(x[5]) for x in r])
+    v = np.array(pc.read_text().split(), float)
+    n = int(v[0])
+    if n != len(z) or v.size != n * n + 1:
+        raise ValueError(f"Union3: {len(z)} punti, covarianza {v.size - 1} valori")
+    C = v[1:].reshape(n, n) + np.diag(dmb ** 2)
+    return Campione("Union3", z, zh, mb, np.linalg.inv(C))
+
+
+def leggi_dovekie(cartella):
+    """DES-Dovekie (Popovic+2025): 1820 supernove, inversa della covarianza totale (triangolo superiore)."""
+    cartella = Path(cartella)
+    ph, pc = cartella / "DES-Dovekie_HD.csv", cartella / "covtot_inv_000.npz"
+    if not (ph.exists() and pc.exists()):
+        return None
+    with open(ph, encoding="utf-8") as f:
+        righe = list(csv.DictReader(f))
+    z = [float(x["zHD"]) for x in righe]
+    zh = [float(x["zHEL"]) for x in righe]
+    mu = [float(x["MU"]) for x in righe]
+    with np.load(pc) as f:
+        n = int(np.asarray(f["nsn"]).ravel()[0])
+        tri = np.asarray(f["cov"], float)
+    if n != len(z) or tri.size != n * (n + 1) // 2:
+        raise ValueError(f"DES-Dovekie: {len(z)} righe, covarianza per {n}")
+    Ci = np.zeros((n, n))
+    Ci[np.triu_indices(n)] = tri
+    Ci = Ci + np.triu(Ci, 1).T
+    return Campione("DES-Dovekie", z, zh, mu, Ci)
+
+
 def carica_tutto(cartella=None, avvisa=print, rete=True):
     cartella = Path(cartella or DATI)
     d = Dati()
@@ -191,6 +291,13 @@ def carica_tutto(cartella=None, avvisa=print, rete=True):
     if d.C.shape[0] != d.n:
         raise ValueError(f"la covarianza è {d.C.shape[0]}x{d.C.shape[0]} ma le righe sono {d.n}")
     d.desi = leggi_desi(cartella / "confronti" / "desi_dr2")
+    for nome_c, lettore in (("Union3", leggi_union3), ("DES-Dovekie", leggi_dovekie)):
+        try:
+            c = lettore(cartella / "confronti" / ALTRI_SN[nome_c][0])
+            if c is not None:
+                d.altri[nome_c] = c
+        except Exception as e:  # noqa: BLE001
+            avvisa(f"{nome_c} non letto: {type(e).__name__}: {e}")
     avvisa("dati pronti: " + d.riassunto())
     return d
 
@@ -329,6 +436,197 @@ def chi2_desi(desi, om, ol, w=-1.0):
     return float(r @ Ci @ r)
 
 
+# ======================================================================= energia oscura che cambia (1.4)
+# w(a) = w0 + wa (1 − a)  (Chevallier-Polarski-Linder). Fondo cosmico: «distance priors» di Planck 2018
+# (Chen, Huang & Wang 2019): R = √Ω_m D_M(z*) H0/c = 1,7502 ± 0,0046 e l_A = π D_M(z*)/r_s(z*) = 301,471 ± 0,090,
+# correlazione 0,46. ω_b è fissato al valore di Planck (0,02236): il suo errore è minuscolo.
+OMEGA_G = 2.4728e-5                       # ω_γ dei fotoni (T = 2,7255 K)
+OMEGA_R = OMEGA_G * (1 + 0.22711 * 3.044)  # + neutrini (senza massa)
+OMEGA_B = 0.02236
+CMB_MEDIA = (1.7502, 301.471)
+_CMB_COV = np.array([[0.0046 ** 2, 0.46 * 0.0046 * 0.090], [0.46 * 0.0046 * 0.090, 0.090 ** 2]])
+CMB_CI = np.linalg.inv(_CMB_COV)
+_Z_TAGLIO = 100.0                         # oltre z = 100 l'energia oscura non conta: integrale esatto materia + radiazione
+
+
+def z_stella(wm, wb=OMEGA_B):
+    """Redshift dell'ultima diffusione (formula di Hu & Sugiyama 1996)."""
+    g1 = 0.0783 * wb ** -0.238 / (1 + 39.5 * wb ** 0.763)
+    g2 = 0.560 / (1 + 21.1 * wb ** 1.81)
+    return 1048 * (1 + 0.00124 * wb ** -0.738) * (1 + g1 * wm ** g2)
+
+
+def _orizzonte_sonoro(wm, wb=OMEGA_B):
+    """r_s(z*) in Mpc: ∫ c_s dt/a fino all'ultima diffusione (prima di z* l'energia oscura è trascurabile)."""
+    a_s = 1 / (1 + z_stella(wm, wb))
+    a = np.linspace(0, 1, 4001) * a_s
+    Rb = 3 * wb / (4 * OMEGA_G) * a
+    g = 1 / (np.sqrt(wm * a + OMEGA_R) * np.sqrt(3 * (1 + Rb)))
+    return C_KMS / 100 * float(np.trapezoid(g, a))
+
+
+_WM = np.linspace(0.06, 0.25, 381)
+_RS = np.array([_orizzonte_sonoro(w) for w in _WM])
+_ZSTELLA = z_stella(_WM)
+_XC = np.linspace(0, math.log(1 + _Z_TAGLIO), 401)
+_ZC = np.expm1(_XC)
+_TARA_RS = 1.0
+
+
+def densita_cpl(z, w0, wa):
+    """ρ_DE(z)/ρ_DE(0) per w(a) = w0 + wa (1 − a)."""
+    a = 1 / (1 + np.asarray(z, float))
+    return a ** (-3 * (1 + w0 + wa)) * np.exp(-3 * wa * (1 - a))
+
+
+def cmb_R_lA(om, h, w0=-1.0, wa=0.0):
+    """R e l_A (vettoriali in Ω_m e h) per un universo piatto con materia, radiazione ed energia oscura CPL."""
+    om = np.asarray(om, float)
+    h = np.asarray(h, float)
+    orr = OMEGA_R / h ** 2
+    wm = om * h ** 2
+    rs = np.interp(wm, _WM, _RS) * _TARA_RS
+    zs = np.interp(wm, _WM, _ZSTELLA)
+    o, r = om[..., None], orr[..., None]
+    with np.errstate(invalid="ignore", over="ignore"):
+        e2 = o * (1 + _ZC) ** 3 + r * (1 + _ZC) ** 4 + (1 - o - r) * densita_cpl(_ZC, w0, wa)
+        f = (1 + _ZC) / np.sqrt(e2)
+    i1 = np.sum(0.5 * (f[..., 1:] + f[..., :-1]) * np.diff(_XC), axis=-1)
+    i2 = 2 / om * (np.sqrt(om / (1 + _Z_TAGLIO) + orr) - np.sqrt(om / (1 + zs) + orr))
+    dm = i1 + i2
+    return np.sqrt(om) * dm, math.pi * C_KMS / (100 * h) * dm / rs
+
+
+def chi2_cmb(om, h, w0=-1.0, wa=0.0):
+    R, lA = cmb_R_lA(om, h, w0, wa)
+    a, b = R - CMB_MEDIA[0], lA - CMB_MEDIA[1]
+    c = CMB_CI[0, 0] * a * a + 2 * CMB_CI[0, 1] * a * b + CMB_CI[1, 1] * b * b
+    return np.where(np.isfinite(c), c, np.inf)
+
+
+# la formula di Hu-Sugiyama dà z* un po' alto e quindi r_s più corto dello 0,3 %: si tara r_s una volta
+# sul punto medio di Planck 2018 (Ω_m = 0,3166, h = 0,6727), dove R torna da solo (1,7503).
+_TARA_RS = float(cmb_R_lA(0.3166, 0.6727)[1] / CMB_MEDIA[1])
+
+_ZB = np.linspace(0.0, 2.6, 2601)
+
+
+def distanze_cpl(z, oms, w0, wa):
+    """D_M e D_H (unità c/H0) per più Ω_m insieme (forma (k, n)); universo piatto, energia oscura CPL."""
+    oms = np.atleast_1d(np.asarray(oms, float))[:, None]
+    with np.errstate(invalid="ignore", over="ignore"):
+        e = np.sqrt(oms * (1 + _ZB) ** 3 + (1 - oms) * densita_cpl(_ZB, w0, wa))
+    integ = np.concatenate([np.zeros((len(oms), 1)),
+                            np.cumsum(0.5 * (1 / e[:, 1:] + 1 / e[:, :-1]) * np.diff(_ZB), axis=1)], axis=1)
+    z = np.asarray(z, float)
+    idx = z / _ZB[1]
+    i0 = np.minimum(idx.astype(int), len(_ZB) - 2)
+    fr = idx - i0
+    dm = integ[:, i0] * (1 - fr) + integ[:, i0 + 1] * fr
+    with np.errstate(invalid="ignore", over="ignore"):
+        dh = 1 / np.sqrt(oms * (1 + z) ** 3 + (1 - oms) * densita_cpl(z, w0, wa))
+    return dm, dh
+
+
+def r_drag(om, h):
+    """Orizzonte sonoro al «drag» (Mpc), formula di fit di DESI DR2 con ω_b = 0,02236 e N_eff = 3,044."""
+    return 147.05 * ((om * h * h - 0.00064) / 0.1432) ** -0.23
+
+
+def chi2_desi_h(desi, oms, H, w0, wa):
+    """BAO di DESI con r_d e H0 espliciti (serve quando c'è anche il fondo cosmico). oms (k,), H (k, j)."""
+    z = desi["z"]
+    dm, dh = distanze_cpl(z, oms, w0, wa)
+    g = np.empty_like(dm)
+    for i, t in enumerate(desi["tipo"]):
+        g[:, i] = dm[:, i] if t == "DM_over_rs" else dh[:, i] if t == "DH_over_rs" else \
+            np.cbrt(z[i] * dm[:, i] ** 2 * dh[:, i])
+    s = C_KMS / (100 * H * r_drag(oms[:, None], H))
+    r = desi["val"] - s[..., None] * g[:, None, :]
+    return np.einsum("kjn,nm,kjm->kj", r, desi["Ci"], r)
+
+
+def profilo_w0wa(w0, wa, desi, cam=None, centro=(0.31, 0.68), passi=(0.012, 0.012), n=9, livelli=4):
+    """Miglior χ² (fondo cosmico + DESI [+ supernove]) per w0, wa fissi, cercando Ω_m e h con griglie che si stringono."""
+    om0, h0 = centro
+    dom, dh = passi
+    best = (np.inf, om0, h0)
+    k = np.arange(-(n // 2), n // 2 + 1)
+    for _ in range(livelli + 6):
+        oms = om0 + dom * k
+        oms = oms[(oms > 0.05) & (oms < 0.75)]
+        hs = h0 + dh * k
+        hs = hs[(hs > 0.35) & (hs < 1.05)]
+        if not len(oms) or not len(hs):
+            break
+        O, H = np.meshgrid(oms, hs, indexing="ij")
+        tot = chi2_cmb(O, H, w0, wa)
+        if desi is not None:
+            tot = tot + chi2_desi_h(desi, oms, H, w0, wa)
+        if cam is not None:
+            tot = tot + np.asarray(cam.chi2_dm(distanze_cpl(cam.z, oms, w0, wa)[0]))[:, None]
+        tot = np.where(np.isfinite(tot), tot, np.inf)
+        i, j = np.unravel_index(int(np.argmin(tot)), tot.shape)
+        if not np.isfinite(tot[i, j]):
+            break
+        best = (float(tot[i, j]), float(oms[i]), float(hs[j]))
+        bordo = i in (0, len(oms) - 1) or j in (0, len(hs) - 1)
+        om0, h0 = best[1], best[2]
+        if not bordo:
+            dom, dh = dom / 3, dh / 3
+            livelli -= 1
+            if livelli <= 0:
+                break
+    return best
+
+
+def sigma_da_dchi2(dchi2, gdl=2):
+    """Δχ² con gdl parametri in più → «sigma» equivalenti (come fa DESI)."""
+    if not dchi2 > 0:
+        return 0.0
+    if gdl == 2:
+        p = math.exp(-dchi2 / 2)
+    else:
+        p = math.erfc(math.sqrt(dchi2 / 2))
+    a, b = 0.0, 40.0
+    for _ in range(100):
+        m = (a + b) / 2
+        if math.erfc(m / math.sqrt(2)) > p:
+            a = m
+        else:
+            b = m
+    return (a + b) / 2
+
+
+def griglia_w0wa(desi, cam=None, avvisa=_avvisa_nulla, nome=""):
+    gw0 = np.linspace(-1.45, 0.05, 31)
+    gwa = np.linspace(-3.8, 1.0, 33)
+    G = np.full((len(gwa), len(gw0)), np.inf)
+    OM = np.full_like(G, np.nan)
+    HH = np.full_like(G, np.nan)
+    centro = (0.31, 0.68)
+    for a_, wa in enumerate(gwa):
+        for b_, w0 in enumerate(gw0):
+            if w0 + wa >= -0.05:      # energia oscura che a z alti pesa come la materia: niente fondo cosmico
+                continue
+            c, om, h = profilo_w0wa(w0, wa, desi, cam, centro=centro)
+            G[a_, b_], OM[a_, b_], HH[a_, b_] = c, om, h
+            if np.isfinite(c):
+                centro = (om, h)
+        if a_ % 8 == 0:
+            avvisa(f"w0–wa {nome}: riga {a_ + 1}/{len(gwa)}")
+    G2 = np.where(np.isfinite(G), G, np.nan)
+    mx, sx, my, sy = _medie_griglia(gw0, gwa, G2)
+    a_, b_ = np.unravel_index(int(np.nanargmin(G2)), G.shape)
+    lcdm = profilo_w0wa(-1.0, 0.0, desi, cam)
+    dchi = float(lcdm[0] - np.nanmin(G2))
+    return {"w0": mx, "w0_err": sx, "wa": my, "wa_err": sy, "chi2": float(np.nanmin(G2)),
+            "w0_min": float(gw0[b_]), "wa_min": float(gwa[a_]), "om": float(OM[a_, b_]), "h": float(HH[a_, b_]),
+            "chi2_lcdm": float(lcdm[0]), "om_lcdm": lcdm[1], "h_lcdm": lcdm[2], "dchi2": dchi,
+            "sigma": sigma_da_dchi2(dchi),
+            "griglia": {"w0": gw0.tolist(), "wa": gwa.tolist(), "chi2": np.where(np.isfinite(G), G, 1e9).tolist()}}
+
+
 # ======================================================================= adattamenti
 def _parabola(x, y, i):
     j = slice(max(i - 5, 0), min(i + 6, len(x)))
@@ -361,7 +659,7 @@ def calcola_tutto(d, avvisa=print, griglia=61):
     sn = Supernove(d)
     ris["n_sn"] = sn.n
     # 1. ΛCDM piatto
-    avvisa("1/6 universo piatto con energia oscura (ΛCDM)…")
+    avvisa("1/8 universo piatto con energia oscura (ΛCDM)…")
     oms = np.linspace(0.05, 0.75, 141)
     c2 = np.array([sn.chi2(o, 1 - o) for o in oms])
     om, om_err, c2min = _parabola(oms, c2, int(np.argmin(c2)))
@@ -376,7 +674,7 @@ def calcola_tutto(d, avvisa=print, griglia=61):
     ris["senza_lambda"] = {"om": float(oms2[i]), "chi2": float(c2b[i]), "delta": float(c2b[i] - c2min)}
     ris["vuoto"] = {"chi2": sn.chi2(0.0, 0.0), "delta": sn.chi2(0.0, 0.0) - c2min}
     # 2. H0 con le Cefeidi
-    avvisa("2/6 costante di Hubble con le Cefeidi…")
+    avvisa("2/8 costante di Hubble con le Cefeidi…")
     cef = DistanzaCefeidi(d)
     sc = [(o, cef.adatta(o)) for o in np.linspace(0.2, 0.5, 31)]
     c2h = np.array([s[1]["chi2"] for s in sc])
@@ -389,7 +687,7 @@ def calcola_tutto(d, avvisa=print, griglia=61):
                  "om": om_h, "om_err": om_h_err, "chi2": a["chi2"], "n": cef.n, "n_cal": cef.n_cal}
     h0 = a["h0"]
     # 3. Ω_m–Ω_Λ liberi
-    avvisa("3/6 Ω_m e Ω_Λ liberi (griglia)…")
+    avvisa("3/8 Ω_m e Ω_Λ liberi (griglia)…")
     gom = np.linspace(0.0, 1.0, griglia)
     gol = np.linspace(0.0, 1.5, int(griglia * 1.5) - (1 if griglia % 2 == 0 else 0))
     m = np.array([[sn.chi2(o, l) for o in gom] for l in gol])
@@ -402,7 +700,7 @@ def calcola_tutto(d, avvisa=print, griglia=61):
     ris["griglia_sn"] = {"om": gom.tolist(), "ol": gol.tolist(), "chi2": np.where(np.isfinite(m), m, 1e9).tolist()}
     # 4. BAO di DESI sulla stessa griglia
     if d.desi is not None:
-        avvisa("4/6 BAO di DESI…")
+        avvisa("4/8 BAO di DESI…")
         mb = np.array([[chi2_desi(d.desi, o, l) for o in gom] for l in gol])
         ris["griglia_desi"] = {"chi2": np.where(np.isfinite(mb), mb, 1e9).tolist()}
         c2d = np.array([chi2_desi(d.desi, o, 1 - o) for o in oms])
@@ -412,7 +710,7 @@ def calcola_tutto(d, avvisa=print, griglia=61):
         mx2, sx2, my2, sy2 = _medie_griglia(gom, gol, np.where(np.isfinite(tot), tot, np.nan))
         ris["sn_desi"] = {"om": mx2, "om_err": sx2, "ol": my2, "ol_err": sy2, "ok": 1 - mx2 - my2}
     # 5. wCDM piatto
-    avvisa("5/6 energia oscura con w libero…")
+    avvisa("5/8 energia oscura con w libero…")
     gw = np.linspace(-2.0, -0.3, 69)
     gom2 = np.linspace(0.02, 0.6, 59)
     mw = np.array([[sn.chi2(o, 1 - o, w) for o in gom2] for w in gw])
@@ -420,8 +718,32 @@ def calcola_tutto(d, avvisa=print, griglia=61):
     a_, b_ = np.unravel_index(np.nanargmin(np.where(np.isfinite(mw), mw, np.nan)), mw.shape)
     ris["w"] = {"om": mxw, "om_err": sxw, "w": myw, "w_err": syw, "w_min": float(gw[a_]), "om_min": float(gom2[b_])}
     ris["griglia_w"] = {"om": gom2.tolist(), "w": gw.tolist(), "chi2": np.where(np.isfinite(mw), mw, 1e9).tolist()}
-    # 6. grandezze derivate e storia dell'espansione
-    avvisa("6/6 età dell'universo e storia dell'espansione…")
+    # 6. (1.4) gli altri campioni di supernove: universo piatto e Ω_m–Ω_Λ liberi sulla stessa griglia
+    ris["altri"] = {}
+    for nome, cam in d.altri.items():
+        avvisa(f"6/8 confronto con {nome} ({cam.n} punti)…")
+        c2o = np.array([cam.chi2(o, 1 - o) for o in oms])
+        o_, oe_, cm_ = _parabola(oms, c2o, int(np.argmin(c2o)))
+        mm = np.array([[cam.chi2(o, l) for o in gom] for l in gol])
+        mm = np.where(np.isfinite(mm), mm, np.nan)
+        mxo, sxo, myo, syo = _medie_griglia(gom, gol, mm)
+        c2w = np.array([[cam.chi2(o, 1 - o, w) for o in gom2[::2]] for w in gw[::2]])
+        c2w = np.where(np.isfinite(c2w), c2w, np.nan)
+        _, _, mw_, sw_ = _medie_griglia(gom2[::2], gw[::2], c2w)
+        ris["altri"][nome] = {"n": cam.n, "om": o_, "om_err": oe_, "chi2": cm_, "om_l": mxo, "om_l_err": sxo,
+                              "ol_l": myo, "ol_l_err": syo, "w": mw_, "w_err": sw_,
+                              "prob_accelera": float(_prob(gom, gol, mm, lambda O, L: L > O / 2)),
+                              "griglia": np.where(np.isfinite(mm), mm, 1e9).tolist()}
+    # 7. (1.4) energia oscura che cambia: w0–wa con fondo cosmico + DESI, da soli e con ogni campione
+    ris["w0wa"] = {}
+    if d.desi is not None:
+        campioni = [("cmb", None), ("Pantheon+", Campione("Pantheon+", sn.z, sn.zh, sn.m, sn.Ci))] + \
+                   [(k, v) for k, v in d.altri.items()]
+        for nome, cam in campioni:
+            avvisa("7/8 energia oscura che cambia: fondo cosmico + DESI" + ("" if cam is None else f" + {nome}") + "…")
+            ris["w0wa"][nome] = griglia_w0wa(d.desi, cam, avvisa, nome)
+    # 8. grandezze derivate e storia dell'espansione
+    avvisa("8/8 età dell'universo e storia dell'espansione…")
     om, ol = ris["piatto"]["om"], ris["piatto"]["ol"]
     ris["derivate"] = {
         "q0": om / 2 - ol,
@@ -431,7 +753,8 @@ def calcola_tutto(d, avvisa=print, griglia=61):
         "eta_planck": eta_universo(PUBBLICATI["om_planck"][0], 1 - PUBBLICATI["om_planck"][0], PUBBLICATI["h0_planck"][0]),
         "t_transizione_fa": float(tempo_ritardo(redshift_transizione(om, ol), om, ol, h0)),
     }
-    ris["storia"] = storie(om, h0)
+    ris["cambia"] = _modello_cambia(ris)
+    ris["storia"] = storie(om, h0, cambia=ris["cambia"])
     ris["sn_offset"] = sn.offset(om, ol)
     ris["secondi"] = time.time() - t0
     avvisa(f"calcoli finiti in {ris['secondi']:.0f} s")
@@ -442,7 +765,8 @@ def _impronta(d):
     """Versione del programma + misura e data dei file usati: se cambia qualcosa si ricalcola."""
     parti = [VERSIONE]
     for p in [d.cartella / "pantheon_plus" / FILE_DAT, d.cartella / "pantheon_plus" / FILE_COV] + \
-             [d.cartella / "confronti" / "desi_dr2" / n for n in DESI_FILE]:
+             [d.cartella / "confronti" / "desi_dr2" / n for n in DESI_FILE] + \
+             [d.cartella / "confronti" / sotto / Path(f).name for sotto, fs in ALTRI_SN.values() for f in fs]:
         parti.append(f"{p.name}:{p.stat().st_size}:{int(p.stat().st_mtime)}" if p.exists() else f"{p.name}:-")
     return "|".join(parti)
 
@@ -533,13 +857,18 @@ MODELLI = [
 ]
 
 
-def storia(om, ol, h0, t_futuro=45.0, passo=0.005):
+def storia(om, ol, h0, t_futuro=45.0, passo=0.005, w0=-1.0, wa=0.0, a_max=60.0):
     """Integra ä = H0² (-Ω_m/(2a²) + Ω_Λ a) all'indietro fino al Big Bang e in avanti.
+    Con w0, wa (1.4) l'energia oscura cambia: ä/a = −H0²/2 [Ω_m a⁻³ + Ω_DE ρ(a) (1 + 3w(a))].
     Restituisce tempi dal Big Bang (miliardi di anni), a(t), ȧ (in unità di H0 di oggi), t di oggi."""
     H = h0 / GYR
 
     def acc(a):
-        return H * H * (-om / (2 * a * a) + ol * a)
+        if w0 == -1.0 and wa == 0.0:
+            return H * H * (-om / (2 * a * a) + ol * a)
+        w = w0 + wa * (1 - a)
+        rho = a ** (-3 * (1 + w0 + wa)) * math.exp(-3 * wa * (1 - a))
+        return H * H * (-om / (2 * a * a) - 0.5 * ol * rho * (1 + 3 * w) * a)
 
     def integra(verso, t_max):
         t, a, v = 0.0, 1.0, H
@@ -568,7 +897,7 @@ def storia(om, ol, h0, t_futuro=45.0, passo=0.005):
             ts.append(t)
             as_.append(a)
             vs.append(v)
-            if a > 60:
+            if a > a_max:
                 break
         return ts, as_, vs
 
@@ -585,7 +914,16 @@ def storia(om, ol, h0, t_futuro=45.0, passo=0.005):
     return {"t": t, "a": a, "adot": v, "oggi": float(t0_bb)}
 
 
-def storie(om, h0, t_futuro=None):
+def _modello_cambia(ris):
+    """Il modello con l'energia oscura che cambia usato nei «due futuri»: fondo cosmico + DESI + Pantheon+."""
+    m = ris.get("w0wa", {}).get("Pantheon+")
+    if not m:
+        return None
+    return {"om": m["om"], "w0": m["w0_min"], "wa": m["wa_min"], "w0_media": m["w0"], "wa_media": m["wa"],
+            "sigma": m["sigma"], "fonte": "CMB + DESI DR2 + Pantheon+"}
+
+
+def storie(om, h0, t_futuro=None, cambia=None):
     out = {}
     for chiave, it, en, o, l, col in MODELLI:
         if chiave == "nostro":
@@ -597,6 +935,26 @@ def storie(om, h0, t_futuro=None):
                        "t": tt.round(3).tolist(), "a": np.interp(tt, s["t"], s["a"]).round(4).tolist(),
                        "adot": np.interp(tt, s["t"], s["adot"]).round(4).tolist(),
                        "fine": float(s["t"].max()), "richiude": bool(s["adot"][-1] < 0 and s["a"][-1] < 1)}
+    if cambia:
+        # stessa H0 e stessa Ω_m del nostro universo: cambia solo il comportamento dell'energia oscura
+        s = storia(om, 1 - om, h0, t_futuro=t_futuro or 45.0, w0=cambia["w0"], wa=cambia["wa"])
+        tt = np.arange(0, s["t"].max(), 0.05)
+        out["cambia"] = {"nome": "Energia oscura che cambia (DESI)", "nome_en": "Evolving dark energy (DESI)",
+                         "om": om, "ol": 1 - om, "w0": cambia["w0"], "wa": cambia["wa"], "colore": "#c084fc",
+                         "oggi": s["oggi"], "t": tt.round(3).tolist(), "a": np.interp(tt, s["t"], s["a"]).round(4).tolist(),
+                         "adot": np.interp(tt, s["t"], s["adot"]).round(4).tolist(), "fine": float(s["t"].max()),
+                         "richiude": False}
+    return out
+
+
+def due_futuri(ris, h0=None, anni=200.0):
+    """a(t) fino a «anni» miliardi di anni da oggi: costante cosmologica contro energia oscura che cambia."""
+    c = ris.get("cambia")
+    om = ris["piatto"]["om"]
+    h0 = h0 or ris["h0"]["h0"]
+    out = {"lcdm": storia(om, 1 - om, h0, t_futuro=anni, passo=0.02, a_max=1e4)}
+    if c:
+        out["cambia"] = storia(om, 1 - om, h0, t_futuro=anni, passo=0.02, w0=c["w0"], wa=c["wa"], a_max=1e4)
     return out
 
 
@@ -674,6 +1032,23 @@ def testo_risultati(d, ris, lingua="it", mc=None):
         if "desi_piatto" in ris:
             r.append(f"BAO di DESI DR2 (universo piatto): Ω_m = {_v(ris['desi_piatto']['om'])} ± "
                      f"{_v(ris['desi_piatto']['om_err'])}; supernove + DESI: curvatura Ω_K = {_v(ris['sn_desi']['ok'], 2)}")
+        for nome, a in ris.get("altri", {}).items():
+            pub = PUBBLICATI.get("om_union3" if nome == "Union3" else "om_dovekie")
+            r.append(f"{nome} ({a['n']} punti): Ω_m = {_v(a['om'])} ± {_v(a['om_err'])} nell'universo piatto "
+                     f"(pubblicato {_v(pub[0])} ± {_v(pub[1])}); w = {_v(a['w'], 2)} ± {_v(a['w_err'], 2)}")
+        ww = ris.get("w0wa", {})
+        for nome, m in ww.items():
+            chi = "fondo cosmico + DESI" + ("" if nome == "cmb" else f" + {nome}")
+            pub = PUBBLICATI.get(f"w0wa_{nome}")
+            r.append(f"Energia oscura che cambia ({chi}): w0 = {_v(m['w0'], 2)} ± {_v(m['w0_err'], 2)}, "
+                     f"wa = {_v(m['wa'], 2)} ± {_v(m['wa_err'], 2)}; lontano dalla costante cosmologica "
+                     f"{_v(m['sigma'], 1)} σ" + (f" (pubblicato w0 {_v(pub[0][0], 2)}, wa {_v(pub[1][0], 2)})" if pub else ""))
+        c = ris.get("cambia")
+        if c and "cambia" in ris.get("storia", {}):
+            tf = _fine_accelerazione(ris["storia"]["cambia"])
+            r.append("Se l'energia oscura continuasse a cambiare così, l'accelerazione finirebbe " +
+                     (f"fra circa {_v(tf, 0)} miliardi di anni" if tf else "nel futuro") +
+                     "; con la costante cosmologica invece accelera per sempre")
         if mc:
             r.append(f"MCMC ({mc['passi']} passi, R̂ {max(mc['rhat']):.3f}): Ω_m = {_v(mc['om'][0], 2)} ± {_v(mc['om'][1], 2)}, "
                      f"Ω_Λ = {_v(mc['ol'][0], 2)} ± {_v(mc['ol'][1], 2)}, q₀ = {_v(mc['q0'][0], 2)} ± {_v(mc['q0'][1], 2)}")
@@ -694,6 +1069,12 @@ def testo_risultati(d, ris, lingua="it", mc=None):
     if "desi_piatto" in ris:
         r.append(f"DESI DR2 BAO (flat): Ωm = {ris['desi_piatto']['om']:.3f} ± {ris['desi_piatto']['om_err']:.3f}; "
                  f"SNe + DESI: ΩK = {ris['sn_desi']['ok']:.2f}")
+    for nome, a in ris.get("altri", {}).items():
+        r.append(f"{nome} ({a['n']} points): flat Ωm = {a['om']:.3f} ± {a['om_err']:.3f}; w = {a['w']:.2f} ± {a['w_err']:.2f}")
+    for nome, m in ris.get("w0wa", {}).items():
+        chi = "CMB + DESI" + ("" if nome == "cmb" else f" + {nome}")
+        r.append(f"Evolving dark energy ({chi}): w0 = {m['w0']:.2f} ± {m['w0_err']:.2f}, wa = {m['wa']:.2f} ± "
+                 f"{m['wa_err']:.2f}; {m['sigma']:.1f}σ from a cosmological constant")
     if mc:
         r.append(f"MCMC ({mc['passi']} steps, R̂ {max(mc['rhat']):.3f}): Ωm = {mc['om'][0]:.2f} ± {mc['om'][1]:.2f}, "
                  f"ΩΛ = {mc['ol'][0]:.2f} ± {mc['ol'][1]:.2f}, q0 = {mc['q0'][0]:.2f} ± {mc['q0'][1]:.2f}")
@@ -744,8 +1125,12 @@ def esporta_pagina(d, ris, cartella, avvisa=print):
                 "dchi2_materia": ris["solo_materia"]["delta"], "dchi2_senza_lambda": ris["senza_lambda"]["delta"],
                 "h0_planck": PUBBLICATI["h0_planck"][0], "om_planck": PUBBLICATI["om_planck"][0]},
         "storie": {k: v for k, v in ris["storia"].items()},
-        "storie_planck": storie(PUBBLICATI["om_planck"][0], PUBBLICATI["h0_planck"][0]),
+        "storie_planck": storie(PUBBLICATI["om_planck"][0], PUBBLICATI["h0_planck"][0], cambia=ris.get("cambia")),
     }
+    if ris.get("cambia") and "cambia" in ris["storia"]:
+        c = ris["cambia"]
+        dati["cambia"] = {"w0": c["w0"], "wa": c["wa"], "sigma": c["sigma"], "fonte": c["fonte"],
+                          "fine_acc": _fine_accelerazione(ris["storia"]["cambia"])}
     p = cartella / "dati_universo.js"
     testo = json.dumps(dati, ensure_ascii=False, separators=(",", ":"))
     p.write_text("const DATI_UNIVERSO = " + testo + ";\n", encoding="utf-8")
@@ -806,9 +1191,33 @@ def suono_espansione(ris, cartella, chiave="nostro", durata=42.0, frequenza=4410
 NERO = "#070b1a"
 
 
-def _contorni(ax, gx, gy, chi2, colore, nome, riempi=True):
+def _cubica_1d(y, fattore, asse):
+    """Ricampiona lungo un asse con la cubica di Catmull-Rom (passa per i punti calcolati)."""
+    y = np.moveaxis(np.asarray(y, float), asse, 0)
+    n = y.shape[0]
+    x = np.linspace(0, n - 1, (n - 1) * fattore + 1)
+    i = np.clip(np.floor(x).astype(int), 0, n - 2)
+    t = (x - i)[(...,) + (None,) * (y.ndim - 1)]
+    p0, p1, p2, p3 = y[np.maximum(i - 1, 0)], y[i], y[i + 1], y[np.minimum(i + 2, n - 1)]
+    r = 0.5 * (2 * p1 + (p2 - p0) * t + (2 * p0 - 5 * p1 + 4 * p2 - p3) * t ** 2 + (3 * p1 - p0 - 3 * p2 + p3) * t ** 3)
+    return np.moveaxis(r, 0, asse)
+
+
+def _liscia(gx, gy, z, fattore=4):
+    z = np.array(z, float)
+    m = np.nanmin(z)
+    z = np.minimum(np.where(np.isfinite(z), z, m + 60), m + 60)      # niente salti enormi vicino ai bordi
+    z = _cubica_1d(_cubica_1d(z, fattore, 0), fattore, 1)
+    gx = np.linspace(gx[0], gx[-1], (len(gx) - 1) * fattore + 1)
+    gy = np.linspace(gy[0], gy[-1], (len(gy) - 1) * fattore + 1)
+    return gx, gy, z
+
+
+def _contorni(ax, gx, gy, chi2, colore, nome, riempi=True, liscia=False):
     import matplotlib.colors as mc
     z = np.array(chi2)
+    if liscia:
+        gx, gy, z = _liscia(np.asarray(gx), np.asarray(gy), z)
     l1, l2 = _livelli(z)
     if riempi:
         base = np.array(mc.to_rgb(colore))
@@ -936,6 +1345,99 @@ def disegna_espansione(fig, d, ris, chiavi=None):
     ax2.set_title("Braking, then accelerating", fontsize="medium")
 
 
+def _fine_accelerazione(s):
+    """Tempo da oggi (miliardi di anni) in cui la velocità di espansione è massima (dopo oggi), o None."""
+    t = np.asarray(s["t"]) - s["oggi"]
+    v = np.asarray(s["adot"])
+    m = t > 0.5
+    if not m.any():
+        return None
+    i = int(np.argmax(v[m]))
+    return float(t[m][i]) if i < m.sum() - 1 else None
+
+
+def disegna_confronto(fig, d, ris):
+    """1.4: tre campioni di supernove, l'energia oscura che cambia (w0–wa) e i due futuri."""
+    sx = fig.add_subplot(131)
+    cx = fig.add_subplot(132)
+    dx = fig.add_subplot(133)
+    # --- 1. Ω_m–Ω_Λ con tre campioni
+    g = ris["griglia_sn"]
+    gx, gy = np.array(g["om"]), np.array(g["ol"])
+    O = np.linspace(0, 1, 200)
+    sx.fill_between(O, O / 2, -0.2, color="#dbeafe", alpha=0.5, lw=0)
+    sx.plot(O, O / 2, color="#93c5fd", lw=1)
+    sx.plot(O, 1 - O, color="#334155", lw=0.9, ls=":")
+    sx.text(0.80, 0.18, "decelerating", color="#1d4ed8", fontsize="x-small", rotation=20)
+    if "griglia_desi" in ris:
+        _contorni(sx, gx, gy, ris["griglia_desi"]["chi2"], "#0ea5e9", "DESI DR2 BAO")
+    for nome, a in ris.get("altri", {}).items():
+        _contorni(sx, gx, gy, a["griglia"], COLORI_SN[nome], f"{nome} ({a['n']})")
+    _contorni(sx, gx, gy, g["chi2"], COLORI_SN["Pantheon+"], f"Pantheon+ ({ris['n_sn']})")
+    sx.set_xlim(0, 1)
+    sx.set_ylim(0, 1.5)
+    sx.set_xlabel("Ωm (matter)")
+    sx.set_ylabel("ΩΛ (dark energy)")
+    sx.set_title("Three supernova samples agree", fontsize="medium")
+    sx.legend(loc="upper right", fontsize="x-small")
+    # --- 2. w0–wa
+    ww = ris.get("w0wa", {})
+    for nome, colore, etichetta in (("cmb", "#94a3b8", "CMB + DESI"), ("Pantheon+", COLORI_SN["Pantheon+"], "+ Pantheon+"),
+                                    ("Union3", COLORI_SN["Union3"], "+ Union3"),
+                                    ("DES-Dovekie", COLORI_SN["DES-Dovekie"], "+ DES-Dovekie")):
+        if nome not in ww:
+            continue
+        m = ww[nome]
+        gg = m["griglia"]
+        _contorni(cx, np.array(gg["w0"]), np.array(gg["wa"]), np.array(gg["chi2"]), colore,
+                  f"{etichetta}: {m['sigma']:.1f}σ from Λ", riempi=nome != "cmb", liscia=True)
+        pub = PUBBLICATI.get(f"w0wa_{nome}")
+        if pub:
+            cx.errorbar(pub[0][0], pub[1][0], xerr=pub[0][1], yerr=pub[1][1], fmt="o", ms=3.5, color=colore, mec="k",
+                        mew=0.5, elinewidth=0.8, capsize=0)
+    cx.plot(-1, 0, "*", color="#111827", ms=13, zorder=5)
+    cx.annotate("cosmological\nconstant Λ", (-1, 0), (-1.38, 0.55), fontsize="x-small", color="#111827",
+                arrowprops=dict(arrowstyle="->", color="#111827", lw=0.8))
+    cx.axhline(0, color="#cbd5e1", lw=0.7)
+    cx.axvline(-1, color="#cbd5e1", lw=0.7)
+    cx.set_xlim(-1.45, 0.05)
+    cx.set_ylim(-3.8, 1.0)
+    cx.set_xlabel("w0 (dark energy today)")
+    cx.set_ylabel("wa (how it changes)")
+    cx.set_title("Is dark energy changing?", fontsize="medium")
+    cx.legend(loc="lower left", fontsize="x-small")
+    cx.text(0.99, 0.99, "dots: published\n(DESI 2025, Popovic 2025)", transform=cx.transAxes, ha="right", va="top",
+            fontsize="xx-small", color="#475569")
+    # --- 3. due futuri
+    f = due_futuri(ris, anni=100.0)
+    for k, colore, nome in (("lcdm", COLORI_SN["Pantheon+"], "constant dark energy (Λ)"),
+                            ("cambia", "#a855f7", "evolving dark energy (best fit)")):
+        if k not in f:
+            continue
+        s = f[k]
+        t = np.asarray(s["t"]) - s["oggi"]
+        m = t <= 100
+        dx.plot(t[m], np.asarray(s["a"])[m], color=colore, lw=2.2, label=nome)
+        tf = _fine_accelerazione(s)
+        if tf is not None:
+            af = float(np.interp(tf, t, s["a"]))
+            dx.plot(tf, af, "o", color=colore, ms=6, mec="k", mew=0.6)
+            dx.annotate(f"acceleration ends\nin {tf:.0f} Gyr", (tf, af), (tf + 12, af * 0.35), fontsize="x-small",
+                        color="#6b21a8", arrowprops=dict(arrowstyle="->", color="#6b21a8", lw=0.8))
+    dx.axvline(0, color="#64748b", lw=0.8, ls=":")
+    dx.set_yscale("log")
+    dx.set_xlim(-14, 100)
+    dx.set_ylim(0.05, 2000)
+    dx.set_xlabel("billion years from today")
+    dx.set_ylabel("size of the Universe a(t) (today = 1)")
+    dx.set_title("Two possible futures", fontsize="medium")
+    dx.legend(loc="upper left", fontsize="x-small")
+    c = ris.get("cambia")
+    if c:
+        dx.text(0.98, 0.03, f"w0 = {c['w0']:.2f}, wa = {c['wa']:.2f} ({c['fonte']})\nif the trend continued unchanged",
+                transform=dx.transAxes, ha="right", va="bottom", fontsize="xx-small", color="#475569")
+
+
 def disegna_w(fig, d, ris):
     ax = fig.add_subplot(111)
     g = ris["griglia_w"]
@@ -1018,7 +1520,7 @@ def poster(d, ris, percorso, mc=None, dpi=200):
         _poster_triangolo(s1[0], ris, mc)
         _poster_numeri(s1[1], ris, mc)
         fig.text(0.985, 0.006, f"L'universo che accelera {VERSIONE} · {FIRMA} · data: Pantheon+ (Scolnic+2022, "
-                 "Brout+2022), DESI DR2 BAO, Planck 2018", ha="right", fontsize=11, color="#94a3b8")
+                 "Brout+2022), Union3, DES-Dovekie, DESI DR2 BAO, Planck 2018", ha="right", fontsize=11, color="#94a3b8")
         fig.savefig(percorso, dpi=dpi, facecolor=NERO)
     return percorso
 
@@ -1056,6 +1558,10 @@ def _poster_espansione(sf, ris):
         s = st[chiave]
         ax.plot(np.array(s["t"]) - s["oggi"], s["a"], color=col, lw=3.4 if chiave == "nostro" else 1.8,
                 label=en, alpha=1 if chiave == "nostro" else 0.85)
+    if "cambia" in st:
+        s = st["cambia"]
+        ax.plot(np.array(s["t"]) - s["oggi"], s["a"], color=s["colore"], lw=2.4, ls="--",
+                label=f"evolving dark energy (w0 = {s['w0']:.2f}, wa = {s['wa']:.2f})")
     ax.axvline(0, color="#e2e8f0", lw=1, ls=":")
     ax.text(0.3, 3.55, "today", color="#e2e8f0", fontsize=13)
     tt = -ris["derivate"]["t_transizione_fa"]
@@ -1104,6 +1610,13 @@ def _poster_numeri(sf, ris, mc):
          f"no universe without dark energy fits (Δχ² = {ris['senza_lambda']['delta']:.0f})"),
         (f"{ris['w']['w']:.2f}", "w of dark energy", f"± {ris['w']['w_err']:.2f}: consistent with a cosmological constant (−1)"),
     ]
+    ww = ris.get("w0wa", {})
+    if "Pantheon+" in ww:
+        m = ww["Pantheon+"]
+        altri = ", ".join(f"{k} {v['sigma']:.1f}σ" for k, v in ww.items() if k not in ("cmb", "Pantheon+"))
+        voci[-1] = (f"{m['sigma']:.1f} σ", "hint of evolving dark energy",
+                    f"CMB + DESI + Pantheon+: w0 = {m['w0']:.2f} ± {m['w0_err']:.2f}, wa = {m['wa']:.2f} ± {m['wa_err']:.2f}"
+                    + (f"\nwith the other samples: {altri}" if altri else ""))
     for k, (gr, un, sp) in enumerate(voci):
         y = 0.93 - k * 0.178
         sf.text(0.06, y, gr, fontsize=36, weight="bold", color="#fde68a", va="top")
@@ -1128,6 +1641,8 @@ def salva_risultati(d, ris, cartella, mc=None):
               ("omega_m_omega_lambda", lambda f: disegna_triangolo(f, d, ris, mc)),
               ("expansion_history", lambda f: disegna_espansione(f, d, ris)),
               ("dark_energy_w", lambda f: disegna_w(f, d, ris))]
+    if ris.get("w0wa") or ris.get("altri"):
+        pagine.append(("comparison_evolving_dark_energy", lambda f: disegna_confronto(f, d, ris)))
     if mc is not None:
         pagine.append(("mcmc", lambda f: disegna_mcmc(f, d, ris, mc)))
     with matplotlib.rc_context({"font.size": 9}):
@@ -1167,6 +1682,8 @@ def salva_risultati(d, ris, cartella, mc=None):
     pj = cartella / "results.json"
     uscita = {k: v for k, v in ris.items() if k not in ("griglia_sn", "griglia_desi", "griglia_w", "storia")}
     uscita["piatto"] = {k: v for k, v in ris["piatto"].items() if k != "scansione"}
+    uscita["altri"] = {k: {a: b for a, b in v.items() if a != "griglia"} for k, v in ris.get("altri", {}).items()}
+    uscita["w0wa"] = {k: {a: b for a, b in v.items() if a != "griglia"} for k, v in ris.get("w0wa", {}).items()}
     if mc is not None:
         uscita["mcmc"] = {k: v for k, v in mc.items() if k != "catena"}
     uscita["published"] = PUBBLICATI
@@ -1201,6 +1718,16 @@ def autotest_motore(d=None, ris=None, stampa=print):
     prova("universo con molta materia si richiude", sc["adot"][-1] < 0 and abs(sc["t"][-1] - vita) < 0.3,
           f"fine a {sc['t'][-1]:.1f} Gyr (esatto {vita:.1f})")
     prova("redshift di transizione (Ω_m 0,3)", abs(redshift_transizione(0.3, 0.7) - 0.671) < 0.002)
+    # 1.4: energia oscura che cambia e fondo cosmico
+    dmc, _ = distanze_cpl(z, [0.3], -1.0, 0.0)
+    prova("w0 = −1, wa = 0 è la costante cosmologica", np.allclose(dmc[0], distanza_trasversa(z, 0.3, 0.7), rtol=2e-4))
+    R, lA = cmb_R_lA(0.3166, 0.6727)
+    prova("fondo cosmico di Planck: R e l_A", abs(R - 1.7502) < 0.002 and abs(lA - 301.471) < 0.01,
+          f"R = {float(R):.4f}, l_A = {float(lA):.2f}")
+    s1, s2 = storia(0.3, 0.7, 70.0), storia(0.3, 0.7, 70.0, w0=-1.0 + 1e-9, wa=0.0)
+    prova("a(t) con w0–wa uguale a Λ per w = −1", abs(s1["oggi"] - s2["oggi"]) < 0.01 and
+          abs(s1["a"][-1] - s2["a"][-1]) / s1["a"][-1] < 1e-3)
+    prova("Δχ² → sigma come DESI (10,7 → 2,8σ)", abs(sigma_da_dchi2(10.7) - 2.8) < 0.05)
     if d is not None and ris is not None:
         p = ris["piatto"]
         prova("Ω_m universo piatto come Brout 2022", abs(p["om"] - 0.334) < 0.01, f"{p['om']:.3f} ± {p['om_err']:.3f}")
@@ -1213,6 +1740,20 @@ def autotest_motore(d=None, ris=None, stampa=print):
         if "desi_piatto" in ris:
             prova("DESI DR2 Ω_m piatto (pubblicato 0,2975 ± 0,0086)", abs(ris["desi_piatto"]["om"] - 0.2975) < 0.02,
                   f"{ris['desi_piatto']['om']:.3f} ± {ris['desi_piatto']['om_err']:.3f}")
+        for nome, chiave in (("Union3", "om_union3"), ("DES-Dovekie", "om_dovekie")):
+            a = ris.get("altri", {}).get(nome)
+            if a:
+                pub = PUBBLICATI[chiave]
+                prova(f"{nome}: Ω_m piatto (pubblicato {pub[0]:.3f})".replace(".", ","), abs(a["om"] - pub[0]) < 0.01,
+                      f"{a['om']:.3f} ± {a['om_err']:.3f}")
+        for nome, m in ris.get("w0wa", {}).items():
+            pub = PUBBLICATI.get(f"w0wa_{nome}")
+            if not pub:
+                continue
+            tol = 0.5 * pub[0][1] if nome != "cmb" else 0.15
+            ok = abs(m["w0"] - pub[0][0]) < max(tol, 0.03) and abs(m["wa"] - pub[1][0]) < max(0.6 * pub[1][1], 0.1)
+            prova(f"w0–wa {('CMB + DESI' if nome == 'cmb' else 'CMB + DESI + ' + nome)} come la letteratura", ok,
+                  f"w0 {m['w0']:.2f} (pubbl. {pub[0][0]:.2f}), wa {m['wa']:.2f} (pubbl. {pub[1][0]:.2f})")
     return sum(prove), len(prove)
 
 

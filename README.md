@@ -1,6 +1,6 @@
 # The Accelerating Universe (L'universo che accelera)
 
-Rediscover the 2011 Nobel Prize result with real data: the most distant type Ia supernovae are fainter than any decelerating universe allows, so **the expansion of the Universe is speeding up**. The program uses the 1550 supernovae of the **Pantheon+** compilation with their full statistical + systematic covariance matrix, and turns them into something to look at and listen to: a 3D journey through the supernovae, an animation of the expanding Universe, a sonification of the expansion speed and a poster.
+Rediscover the 2011 Nobel Prize result with real data: the most distant type Ia supernovae are fainter than any decelerating universe allows, so **the expansion of the Universe is speeding up**. The program uses the 1550 supernovae of the **Pantheon+** compilation with their full statistical + systematic covariance matrix, and turns them into something to look at and listen to. Since 1.4 it also compares them with **Union3** and **DES-Dovekie** and asks, with DESI DR2 BAO and the Planck CMB, whether **dark energy is changing**. It offers a 3D journey through the supernovae, an animation of the expanding Universe, a sonification of the expansion speed and a poster.
 
 © 2026 Edoardo Battistel · BSD 3-Clause licence · interface in Italian, scientific results in English.
 
@@ -34,6 +34,16 @@ Rediscover the 2011 Nobel Prize result with real data: the most distant type Ia 
 
 ![A frame of the video](docs/img/video_frame.png)
 
+**Is dark energy changing?** (new in 1.4)
+- Two more supernova samples, downloaded from [CobayaSampler/sn_data](https://github.com/CobayaSampler/sn_data): Union3 (Rubin et al. 2023, 22 binned points) and DES-Dovekie (Popovic et al. 2025, 1820 recalibrated supernovae). Each is fitted like Pantheon+ (flat ΛCDM, free Ωm–ΩΛ, wCDM); their regions overlap in the triangle.
+- Evolving dark energy w(a) = w0 + wa (1 − a): a 31 × 33 grid in w0–wa, with Ωm and H0 optimised at each point, for CMB + DESI alone and with each supernova sample. The CMB enters through the Planck 2018 distance priors R and l_A (Chen, Huang & Wang 2019); the BAO use the DESI fitting formula for the sound horizon r_d.
+- "Two possible futures": the same past, but with the best-fit evolving dark energy the acceleration would end in about 11 billion years (if the trend continued unchanged), while with a cosmological constant it goes on forever.
+- New "Confronto" tab, a new page in the PDF, a new number on the poster, and in the expanding-Universe animation a new comparison, "evolving dark energy" (violet).
+
+![Three samples, w0–wa and two futures](docs/img/evolving_dark_energy.png)
+
+![The expanding Universe with evolving dark energy](docs/img/two_futures_page.png)
+
 ![Poster](docs/img/poster.png)
 
 ## Tested on real data
@@ -46,6 +56,14 @@ All numbers below come from this program with the full Pantheon+ STAT+SYS covari
 | H0 with SH0ES Cepheid hosts | 73.5 ± 1.0 km/s/Mpc | 73.5 ± 1.1 (Brout et al. 2022) |
 | w, flat wCDM, SNe only | −0.91 ± 0.15 | −0.90 ± 0.14 (Brout et al. 2022) |
 | Ωm, flat ΛCDM, DESI DR2 BAO only | 0.298 ± 0.008 | 0.2975 ± 0.0086 (DESI Collaboration 2025) |
+| Ωm, flat ΛCDM, Union3 | 0.356 ± 0.027 | 0.356 (Rubin et al. 2023) |
+| Ωm, flat ΛCDM, DES-Dovekie | 0.331 ± 0.015 | 0.330 ± 0.015 (Popovic et al. 2025) |
+| w0, wa: CMB + DESI | −0.42 ± 0.23, −1.76 ± 0.67 | −0.42 ± 0.21, −1.75 ± 0.58 (DESI 2025) |
+| w0, wa: CMB + DESI + Pantheon+ | −0.85 ± 0.06, −0.54 ± 0.22 | −0.838 ± 0.055, −0.62 (DESI 2025) |
+| w0, wa: CMB + DESI + Union3 | −0.68 ± 0.09, −1.03 ± 0.32 | −0.667 ± 0.088, −1.09 (DESI 2025) |
+| w0, wa: CMB + DESI + DES-Dovekie | −0.82 ± 0.06, −0.67 ± 0.24 | −0.803 ± 0.054, −0.72 ± 0.21 (Popovic et al. 2025) |
+
+The preference for evolving dark energy over a cosmological constant comes out at 2.3σ (CMB + DESI), 2.2σ (+ Pantheon+), 3.2σ (+ Union3) and 2.7σ (+ DES-Dovekie); the published values (3.1, 2.8, 3.8, 3.2σ) are about 0.6σ higher because they use the full CMB likelihoods (Planck, ACT, SPT) instead of two compressed numbers.
 
 Other results: free Ωm = 0.29 ± 0.05, ΩΛ = 0.61 ± 0.08; the best universe without dark energy is worse by Δχ² = 49 (about 7σ), a matter-only universe by Δχ² = 698; q0 = −0.50; the acceleration began at z = 0.59, 5.3 billion years ago. The age is 12.5 billion years with H0 = 73.5 and 13.6 with the Planck H0: the difference is the Hubble tension, explained in the program.
 
@@ -54,7 +72,8 @@ Other results: free Ωm = 0.29 ± 0.05, ΩΛ = 0.61 ± 0.08; the best universe w
 - H0: for fixed Ωm the model is linear in M and 5 log10 H0, so the generalised least squares solution is exact; then a scan in Ωm.
 - DESI BAO: the scale c/(H0 rd) is removed analytically, so the BAO constrain Ωm and ΩΛ on their own.
 - Distances by integration on a grid with curvature (sinh/sin); a(t) by RK4 integration of ä = H0²(−Ωm/(2a²) + ΩΛ a) backward to the Big Bang and forward for 45 billion years.
-- Radiation is neglected (it matters only in the first ~100 000 years).
+- Radiation is neglected in a(t) (it matters only in the first ~100 000 years), but included for the CMB distance priors.
+- w0–wa: CMB distance priors with z* from Hu & Sugiyama (1996) and r_s integrated with radiation; r_s is calibrated once (by 0.29 %) at the Planck mean point, where R comes out right by itself. The Δχ² against ΛCDM is converted to σ for two extra parameters, as DESI does.
 
 ## Quick start (Ubuntu)
 
@@ -70,7 +89,7 @@ python3 energia_oscura.py --autotest   # self-test (calculations and window)
 bash crea_eseguibile_ubuntu.sh         # self-test, PyInstaller build, menu and desktop launcher
 ```
 
-On first start the program downloads the two Pantheon+ files (≈ 34 MB) and the DESI DR2 BAO files from GitHub into `~/Scrivania/Astronomia/Energia_oscura/` (use `--dati FOLDER` for another folder). No data are included in this repository. Results are cached after the first run (about one minute on a laptop).
+On first start the program downloads the two Pantheon+ files (≈ 34 MB), the DESI DR2 BAO files and the Union3 and DES-Dovekie files (≈ 6 MB) from GitHub into `~/Scrivania/Astronomia/Energia_oscura/` (use `--dati FOLDER` for another folder). No data are included in this repository. Results are cached after the first run (a few minutes on a laptop: the w0–wa grids take most of the time).
 
 Files: `energia_oscura.py` (window, command line, self-test), `motore_eo.py` (calculations, plots, poster, sound, page data), `universo.html` (the page), `finestra_comune.py` (window library 1.1), `energia_oscura.png` (icon), `LEGGIMI.md` (Italian notes).
 
@@ -79,11 +98,15 @@ Files: `energia_oscura.py` (window, command line, self-test), `motore_eo.py` (ca
 - SH0ES Cepheid distances: Riess et al. 2022, ApJL 934, L7
 - DESI DR2 BAO: DESI Collaboration 2025 (Gaussian likelihood files from https://github.com/CobayaSampler/bao_data)
 - Planck 2018 results VI: Planck Collaboration 2020, A&A 641, A6
+- Union3: Rubin et al. 2023, arXiv:2311.12098; DES-Dovekie: Popovic et al. 2025, MNRAS (arXiv:2511.07517); files from https://github.com/CobayaSampler/sn_data
+- CMB distance priors: Chen, Huang & Wang 2019, JCAP 02, 028
+- DESI DR2 Results II (w0–wa values and the r_d fitting formula): DESI Collaboration 2025, arXiv:2503.14738
 - Images in the supernova cards: DESI Legacy Imaging Surveys DR10 (Dey et al. 2019); DSS2 via NASA SkyView
 
 ## Version
-1.3 (2026-12-08). Status: stable, tested on Ubuntu (self-test 12/12, 2101 window checks at 100/150/200 % text size).
+1.4 (2026-12-08). Status: stable, tested on Ubuntu (self-test 13/13 with 23 checks against published values, 2423 window checks at 100/150/200 % text size).
 
+- 1.4: Union3 and DES-Dovekie, evolving dark energy (w0–wa) with CMB + DESI, two possible futures.
 - 1.3: MP4 video with sound, animated wallpaper.
 - 1.2: the page adapts to small or zoomed windows (no overlapping panels).
 - 1.1: "show panels" button, cached results (instant start after the first run).

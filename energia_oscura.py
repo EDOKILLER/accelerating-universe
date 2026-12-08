@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
 """
-L'universo che accelera 1.3 – le supernove di Pantheon+ e l'energia oscura: vederla, ascoltarla, misurarla
+L'universo che accelera 1.4 – le supernove di Pantheon+ e l'energia oscura: vederla, ascoltarla, misurarla
 © 2026 Edoardo Battistel · licenza BSD-3
 
 Finestra costruita con la libreria comune finestra_comune.py 1.1.
@@ -50,7 +50,27 @@ NOTE = (
      "Cefeidi tarano la luminosità vera e quindi H₀."),
     ("I calcoli", "Universo piatto con energia oscura (ΛCDM), Ω_m e Ω_Λ liberi, energia oscura con w libero, H₀ con le "
      "Cefeidi (minimi quadrati generalizzati esatti), BAO di DESI DR2 sulla stessa griglia, MCMC (Metropolis adattivo "
-     "con numpy) su Ω_m e Ω_Λ, età dell'universo e storia dell'espansione a(t) risolvendo l'equazione di Friedmann."),
+     "con numpy) su Ω_m e Ω_Λ, età dell'universo e storia dell'espansione a(t) risolvendo l'equazione di Friedmann. "
+     "Dalla 1.4: gli stessi conti con Union3 e DES-Dovekie e la griglia w0–wa (31 × 33 punti, per ognuno il miglior "
+     "Ω_m e H₀) con fondo cosmico + DESI, da soli e con ciascun campione di supernove: circa un minuto in più, "
+     "poi i risultati restano nella cache."),
+    ("Tre campioni di supernove", "Dalla 1.4 il programma rifà i conti anche con Union3 (Rubin e altri 2023: 2087 "
+     "supernove riassunte in 22 punti) e con DES-Dovekie (Popovic e altri 2025: le 1600 supernove della Dark Energy "
+     "Survey ricalibrate, più 200 vicine). Sono misure in buona parte indipendenti, con tarature diverse: nella scheda "
+     "«Confronto» le tre zone colorate del triangolo si sovrappongono. Anche questi campioni dicono che l'espansione "
+     "accelera."),
+    ("L'energia oscura cambia?", "Se l'energia oscura fosse la costante cosmologica Λ, la sua pressione sarebbe sempre "
+     "w = −1. Il modello più semplice che la lascia cambiare è w(a) = w0 + wa (1 − a): w0 è il valore di oggi, wa dice "
+     "come cambiava nel passato. Le supernove da sole non bastano: il programma le unisce ai BAO di DESI DR2 (con "
+     "l'orizzonte sonoro calcolato) e al fondo cosmico di Planck 2018, riassunto nei due numeri R e l_A (Chen, Huang "
+     "e Wang 2019). Con tutti e tre i campioni il miglior modello sta con w0 > −1 e wa < 0, come trovato da DESI "
+     "nel 2025, a 2–3 σ dalla costante cosmologica: un indizio, non ancora una scoperta (servono 5 σ). Con il fondo "
+     "cosmico riassunto in due numeri i σ vengono circa mezzo punto più bassi di quelli pubblicati, che usano gli "
+     "spettri completi di Planck, ACT e SPT."),
+    ("Due futuri", "Con la costante cosmologica l'universo accelera per sempre: fra 100 miliardi di anni sarà 500 volte "
+     "più grande e le altre galassie saranno sparite dal cielo. Se l'energia oscura continuasse a cambiare come dicono "
+     "i dati, l'accelerazione finirebbe fra circa una decina di miliardi di anni e l'espansione tornerebbe a rallentare. "
+     "È un'estrapolazione: la formula w0–wa descrive bene il passato misurato, non è detto che valga per il futuro."),
     ("La tensione di Hubble", "Le supernove tarate con le Cefeidi danno H₀ ≈ 73 km/s/Mpc; il fondo cosmico (Planck), "
      "con il modello ΛCDM, ne prevede ≈ 67. La differenza è di circa 5 deviazioni standard e non è ancora spiegata: "
      "potrebbe essere un errore sistematico in uno dei metodi o un segno di fisica nuova. Il programma mostra "
@@ -95,7 +115,7 @@ class Programma:
         self.ultimo_sfondo = None
         self._costruisci()
         f.alla_chiusura(self.chiudendo)
-        f.radice.after(200, lambda: self.carica(rete=not autotest))
+        f.radice.after(200, lambda: self.carica(rete=True))   # scarica solo ciò che manca (1.4: Union3, DES-Dovekie)
 
     # ------------------------------------------------------------------ finestra
     def _costruisci(self):
@@ -150,7 +170,8 @@ class Programma:
         self.grafici = {}
         for chiave, nome, file in (("hubble", "Hubble", "hubble_diagram"), ("triangolo", "Triangolo", "omega_m_omega_lambda"),
                                    ("espansione", "Espansione", "expansion_history"), ("w", "w", "dark_energy_w"),
-                                   ("mcmc", "MCMC", "mcmc")):
+                                   ("mcmc", "MCMC", "mcmc"),
+                                   ("confronto", "Confronto", "comparison_evolving_dark_energy")):
             g = fc.Grafico(sc.aggiungi(nome), nome_file=file)
             g.pack(fill="both", expand=True)
             self.grafici[chiave] = g
@@ -252,6 +273,7 @@ class Programma:
         self.grafici["espansione"].disegna(lambda fig: me.disegna_espansione(fig, d, ris))
         self.grafici["w"].disegna(lambda fig: me.disegna_w(fig, d, ris))
         self.grafici["mcmc"].disegna(lambda fig: me.disegna_mcmc(fig, d, ris, self.mc))
+        self.grafici["confronto"].disegna(lambda fig: me.disegna_confronto(fig, d, ris))
         p, h, der = ris["piatto"], ris["h0"], ris["derivate"]
         v = me._v
         self.info.configure(text="\n".join([
@@ -534,10 +556,13 @@ def autotest(scala=None, cartella_dati=None):
         esiti.append(("dati e calcoli", False, "; ".join(p.errori)))
     else:
         esiti.append(("dati caricati", p.d.n == 1701 and p.d.desi is not None, p.d.riassunto()))
+        esiti.append(("Union3 e DES-Dovekie (1.4)", p.d.altri.get("Union3") is not None and p.d.altri["Union3"].n == 22 and
+                      p.d.altri.get("DES-Dovekie") is not None and p.d.altri["DES-Dovekie"].n == 1820 and
+                      len(p.ris.get("w0wa", {})) == 4, ", ".join(p.ris.get("w0wa", {}))))
         ok, n = me.autotest_motore(p.d, p.ris)
         esiti.append(("calcoli sui dati veri come la letteratura", ok == n, f"{ok}/{n}"))
         print(me.testo_risultati(p.d, p.ris, "it"))
-        for t in p.schede.tabs()[:5]:
+        for t in p.schede.tabs()[:6]:
             p.schede.select(t)
             fc.aspetta(r, 0.8)
         nomi = [k for k, g in p.grafici.items() if g.disegnato_a is None]
