@@ -1,0 +1,22 @@
+cff-version: 1.2.0
+message: "If you use this software, please cite it as below."
+title: "The Accelerating Universe (L'universo che accelera)"
+version: "1.2"
+date-released: "2026-12-08"
+authors:
+  - family-names: "Battistel"
+    given-names: "Edoardo"
+license: BSD-3-Clause
+repository-code: "https://github.com/EDOKILLER/accelerating-universe"
+abstract: "Rediscovering the accelerating expansion of the Universe with the 1550 type Ia supernovae of Pantheon+: a 3D WebGL journey through the supernovae, an animation of the expanding Universe, a sonification of the expansion speed, and a full-covariance cosmological analysis (flat and non-flat LCDM, wCDM, H0 with Cepheid hosts, DESI DR2 BAO, MCMC)."
+keywords:
+  - astronomy
+  - cosmology
+  - dark energy
+  - type Ia supernovae
+  - Pantheon+
+  - Hubble diagram
+  - Hubble constant
+  - DESI
+  - WebGL
+  - sonification
