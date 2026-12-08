@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
 """
-L'universo che accelera 1.4 – le supernove di Pantheon+ e l'energia oscura: vederla, ascoltarla, misurarla
+L'universo che accelera 1.5 – le supernove di Pantheon+ e l'energia oscura: vederla, ascoltarla, misurarla
 © 2026 Edoardo Battistel · licenza BSD-3
 
 Finestra costruita con la libreria comune finestra_comune.py 1.1.
@@ -62,15 +62,19 @@ NOTE = (
     ("L'energia oscura cambia?", "Se l'energia oscura fosse la costante cosmologica Λ, la sua pressione sarebbe sempre "
      "w = −1. Il modello più semplice che la lascia cambiare è w(a) = w0 + wa (1 − a): w0 è il valore di oggi, wa dice "
      "come cambiava nel passato. Le supernove da sole non bastano: il programma le unisce ai BAO di DESI DR2 (con "
-     "l'orizzonte sonoro calcolato) e al fondo cosmico di Planck 2018, riassunto nei due numeri R e l_A (Chen, Huang "
-     "e Wang 2019). Con tutti e tre i campioni il miglior modello sta con w0 > −1 e wa < 0, come trovato da DESI "
-     "nel 2025, a 2–3 σ dalla costante cosmologica: un indizio, non ancora una scoperta (servono 5 σ). Con il fondo "
-     "cosmico riassunto in due numeri i σ vengono circa mezzo punto più bassi di quelli pubblicati, che usano gli "
-     "spettri completi di Planck, ACT e SPT."),
+     "l'orizzonte sonoro calcolato) e al fondo cosmico di Planck riassunto in tre numeri (l'angolo θ* sotto cui "
+     "vediamo l'orizzonte sonoro e le densità di barioni e di materia), come fa DESI. Con tutti e tre i campioni il "
+     "miglior modello sta con w0 > −1 e wa < 0, come trovato da DESI nel 2025, a 2–3 σ dalla costante cosmologica: un "
+     "indizio, non ancora una scoperta (servono 5 σ). I valori di w0 e wa tornano con quelli pubblicati, i σ vengono "
+     "circa mezzo punto più bassi: DESI usa anche la lente gravitazionale del fondo cosmico, che non sposta w0 e wa "
+     "ma rende più netta la differenza dalla costante cosmologica."),
     ("Due futuri", "Con la costante cosmologica l'universo accelera per sempre: fra 100 miliardi di anni sarà 500 volte "
      "più grande e le altre galassie saranno sparite dal cielo. Se l'energia oscura continuasse a cambiare come dicono "
      "i dati, l'accelerazione finirebbe fra circa una decina di miliardi di anni e l'espansione tornerebbe a rallentare. "
-     "È un'estrapolazione: la formula w0–wa descrive bene il passato misurato, non è detto che valga per il futuro."),
+     "È un'estrapolazione: la formula w0–wa descrive bene il passato misurato, non è detto che valga per il futuro. "
+     "Dalla 1.5 lo si vede nella pagina («Due futuri», tasto 3): un messaggio di luce partito oggi da noi, che con "
+     "Λ non supera mai 15 miliardi di anni luce mentre l'orizzonte si stringe, e con l'energia oscura che cambia "
+     "prima o poi raggiunge tutte le galassie. Anche il video finisce con questo capitolo."),
     ("La tensione di Hubble", "Le supernove tarate con le Cefeidi danno H₀ ≈ 73 km/s/Mpc; il fondo cosmico (Planck), "
      "con il modello ΛCDM, ne prevede ≈ 67. La differenza è di circa 5 deviazioni standard e non è ancora spiegata: "
      "potrebbe essere un errore sistematico in uno dei metodi o un segno di fisica nuova. Il programma mostra "
@@ -592,15 +596,26 @@ def autotest(scala=None, cartella_dati=None):
         attendi(lambda: p.lavoro_pagina is not None and not p.lavoro_pagina.attivo, 120, "pagina")
         js = p.pagina.parent / "dati_universo.js" if p.pagina else None
         esiti.append(("pagina WebGL", bool(js) and js.exists() and js.stat().st_size > 200_000 and
-                      "DATI_UNIVERSO" in js.read_text("utf-8")[:100] and p.pagina.exists(),
+                      "DATI_UNIVERSO" in js.read_text("utf-8")[:100] and '"futuri":' in js.read_text("utf-8") and
+                      p.pagina.exists(),
                       f"{js.stat().st_size // 1024} kB" if js and js.exists() else ""))
         # video corto (4 s) e sfondo animato
         p.t_lingua.set("English")
         p.crea_video(secondi=4, fps=10)
         attendi(lambda: p.lavoro_video is not None and not p.lavoro_video.attivo, 300, "video")
         v = p.ultimo_video
-        esiti.append(("video MP4 (prova di 4 s, inglese)", bool(v) and v.exists() and v.stat().st_size > 100_000 and
-                      v.name == "accelerating_universe.mp4", f"{v.stat().st_size // 1024} kB" if v and v.exists() else ""))
+        durata = 0.0
+        try:
+            import subprocess
+            r_ = subprocess.run(["ffprobe", "-v", "error", "-show_entries", "format=duration", "-of", "csv=p=0", str(v)],
+                                capture_output=True, text=True, env=fc.ambiente_esterno())
+            durata = float(r_.stdout.strip() or 0)
+        except Exception:  # noqa: BLE001
+            durata = -1.0
+        esiti.append(("video MP4 (prova di 4 s + «Due futuri», inglese)", bool(v) and v.exists() and
+                      v.stat().st_size > 100_000 and v.name == "accelerating_universe.mp4" and
+                      (durata < 0 or abs(durata - 4 * 4 / 3) < 0.6),
+                      (f"{v.stat().st_size // 1024} kB, {durata:.1f} s" if v and v.exists() else "")))
         p.t_lingua.set(BASE["lingua_video"])
         p.crea_sfondo(cartella=temp / "sfondo")
         attendi(lambda: p.lavoro_sfondo is not None and not p.lavoro_sfondo.attivo, 120, "sfondo")

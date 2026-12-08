@@ -1,11 +1,11 @@
 # -*- coding: utf-8 -*-
 """
-L'universo che accelera 1.4 – motore dei calcoli (senza finestra)
+L'universo che accelera 1.5 – motore dei calcoli (senza finestra)
 © 2026 Edoardo Battistel · licenza BSD-3
 
 Dati: Pantheon+ (Scolnic et al. 2022, Brout et al. 2022) con la matrice di covarianza STAT+SYS;
-DESI DR2 BAO (file gaussiani distribuiti con Cobaya). Dalla 1.4 anche Union3, DES-Dovekie e i «distance priors»
-del fondo cosmico di Planck 2018 per l'energia oscura che cambia (w0–wa). Solo numpy (+ matplotlib per i grafici).
+DESI DR2 BAO (file gaussiani distribuiti con Cobaya). Dalla 1.4 anche Union3, DES-Dovekie e il fondo cosmico
+compresso (θ*, ω_b, ω_bc, come DESI DR2) per l'energia oscura che cambia (w0–wa). Solo numpy (+ matplotlib per i grafici).
 Risultati scientifici e grafici in inglese; messaggi in italiano.
 """
 import csv
@@ -19,11 +19,11 @@ from pathlib import Path
 
 import numpy as np
 
-VERSIONE = "1.4"
+VERSIONE = "1.5"
 FIRMA = "© 2026 Edoardo Battistel"
 DATI = Path.home() / "Scrivania" / "Astronomia" / "Energia_oscura"
 RISULTATI = DATI / "Risultati"
-UA = "Astropy-EnergiaOscura/1.4 (programma personale)"
+UA = "Astropy-EnergiaOscura/1.5 (programma personale)"
 C_KMS = 299792.458
 GYR = 977.792          # 1/(km/s/Mpc) in miliardi di anni
 REPO = "https://raw.githubusercontent.com/PantheonPlusSH0ES/DataRelease/main/Pantheon%2B_Data/4_DISTANCES_AND_COVAR/"
@@ -66,7 +66,7 @@ FONTI = [
     "Planck 2018 results VI: Planck Collaboration 2020, A&A 641, A6",
     "Union3: Rubin et al. 2023, arXiv:2311.12098; DES-Dovekie: Popovic et al. 2025, MNRAS (arXiv:2511.07517) "
     "(files from github.com/CobayaSampler/sn_data)",
-    "CMB distance priors (R, l_A, ω_b) from Planck 2018 TT,TE,EE+lowE: Chen, Huang & Wang 2019, JCAP 02, 028",
+    "Compressed CMB (θ*, ω_b, ω_bc) from Planck PR4: DESI DR2 Results II, Appendix A; Lemos & Lewis 2023, PRD 107, 103505",
     "BAO sound horizon fit r_d(ω_b, ω_cb): DESI DR2 Results II (2025)",
     "Host images: DESI Legacy Imaging Surveys DR10 (Dey et al. 2019); DSS2 via SkyView",
 ]
@@ -436,16 +436,20 @@ def chi2_desi(desi, om, ol, w=-1.0):
     return float(r @ Ci @ r)
 
 
-# ======================================================================= energia oscura che cambia (1.4)
-# w(a) = w0 + wa (1 − a)  (Chevallier-Polarski-Linder). Fondo cosmico: «distance priors» di Planck 2018
-# (Chen, Huang & Wang 2019): R = √Ω_m D_M(z*) H0/c = 1,7502 ± 0,0046 e l_A = π D_M(z*)/r_s(z*) = 301,471 ± 0,090,
-# correlazione 0,46. ω_b è fissato al valore di Planck (0,02236): il suo errore è minuscolo.
+# ======================================================================= energia oscura che cambia (1.4, 1.5)
+# w(a) = w0 + wa (1 − a)  (Chevallier-Polarski-Linder). Fondo cosmico (dalla 1.5): la compressione usata da DESI DR2
+# (Appendice A, da Lemos & Lewis 2023 con Planck PR4 CamSpec, senza ISW e lente gravitazionale): θ* = r_s(z*)/D_M(z*),
+# ω_b e ω_bc con la loro covarianza. Qui ω_b è fissato al valore medio e si usano θ* e ω_bc (covarianza marginale).
+# (1.4 usava R e l_A di Planck 2018, Chen, Huang & Wang 2019: w0–wa praticamente uguali.)
 OMEGA_G = 2.4728e-5                       # ω_γ dei fotoni (T = 2,7255 K)
 OMEGA_R = OMEGA_G * (1 + 0.22711 * 3.044)  # + neutrini (senza massa)
-OMEGA_B = 0.02236
-CMB_MEDIA = (1.7502, 301.471)
-_CMB_COV = np.array([[0.0046 ** 2, 0.46 * 0.0046 * 0.090], [0.46 * 0.0046 * 0.090, 0.090 ** 2]])
-CMB_CI = np.linalg.inv(_CMB_COV)
+OMEGA_NU = 0.00064                        # neutrini massicci (Σm = 0,06 eV): in ω_m ma non in ω_bc
+OMEGA_B = 0.02223
+CMB_MEDIA = (0.0104110, 0.02223, 0.14208)                 # θ*, ω_b, ω_bc (DESI DR2, App. A)
+_CMB_COV3 = 1e-9 * np.array([[0.006621, 0.12444, -1.1929],
+                             [0.12444, 21.344, -94.001],
+                             [-1.1929, -94.001, 1488.4]])
+CMB_CI = np.linalg.inv(_CMB_COV3[np.ix_([0, 2], [0, 2])])
 _Z_TAGLIO = 100.0                         # oltre z = 100 l'energia oscura non conta: integrale esatto materia + radiazione
 
 
@@ -466,11 +470,16 @@ def _orizzonte_sonoro(wm, wb=OMEGA_B):
 
 
 _WM = np.linspace(0.06, 0.25, 381)
-_RS = np.array([_orizzonte_sonoro(w) for w in _WM])
-_ZSTELLA = z_stella(_WM)
+
+
+def _tabelle(wb):
+    return np.array([_orizzonte_sonoro(w, wb) for w in _WM]), z_stella(_WM, wb)
+
+
+_RS, _ZSTELLA = _tabelle(OMEGA_B)
 _XC = np.linspace(0, math.log(1 + _Z_TAGLIO), 401)
 _ZC = np.expm1(_XC)
-_TARA_RS = 1.0
+_TARA_TH = 1.0
 
 
 def densita_cpl(z, w0, wa):
@@ -479,34 +488,43 @@ def densita_cpl(z, w0, wa):
     return a ** (-3 * (1 + w0 + wa)) * np.exp(-3 * wa * (1 - a))
 
 
-def cmb_R_lA(om, h, w0=-1.0, wa=0.0):
-    """R e l_A (vettoriali in Ω_m e h) per un universo piatto con materia, radiazione ed energia oscura CPL."""
-    om = np.asarray(om, float)
-    h = np.asarray(h, float)
+def _dm_stella(om, h, w0, wa, zs):
+    """D_M(z*) in unità di c/H0 (vettoriale) con materia, radiazione ed energia oscura CPL."""
     orr = OMEGA_R / h ** 2
-    wm = om * h ** 2
-    rs = np.interp(wm, _WM, _RS) * _TARA_RS
-    zs = np.interp(wm, _WM, _ZSTELLA)
     o, r = om[..., None], orr[..., None]
     with np.errstate(invalid="ignore", over="ignore"):
         e2 = o * (1 + _ZC) ** 3 + r * (1 + _ZC) ** 4 + (1 - o - r) * densita_cpl(_ZC, w0, wa)
         f = (1 + _ZC) / np.sqrt(e2)
     i1 = np.sum(0.5 * (f[..., 1:] + f[..., :-1]) * np.diff(_XC), axis=-1)
     i2 = 2 / om * (np.sqrt(om / (1 + _Z_TAGLIO) + orr) - np.sqrt(om / (1 + zs) + orr))
-    dm = i1 + i2
-    return np.sqrt(om) * dm, math.pi * C_KMS / (100 * h) * dm / rs
+    return i1 + i2
+
+
+def cmb_theta(om, h, w0=-1.0, wa=0.0, tabelle=None):
+    """θ* = r_s(z*)/D_M(z*) (vettoriale in Ω_m e h), tarato sul miglior modello di Planck 2018."""
+    om = np.asarray(om, float)
+    h = np.asarray(h, float)
+    rs_t, zs_t = tabelle or (_RS, _ZSTELLA)
+    wm = om * h ** 2
+    rs = np.interp(wm, _WM, rs_t)
+    zs = np.interp(wm, _WM, zs_t)
+    return rs / (C_KMS / (100 * h) * _dm_stella(om, h, w0, wa, zs)) * _TARA_TH
 
 
 def chi2_cmb(om, h, w0=-1.0, wa=0.0):
-    R, lA = cmb_R_lA(om, h, w0, wa)
-    a, b = R - CMB_MEDIA[0], lA - CMB_MEDIA[1]
+    om = np.asarray(om, float)
+    h = np.asarray(h, float)
+    a = cmb_theta(om, h, w0, wa) - CMB_MEDIA[0]
+    b = om * h * h - OMEGA_NU - CMB_MEDIA[2]
     c = CMB_CI[0, 0] * a * a + 2 * CMB_CI[0, 1] * a * b + CMB_CI[1, 1] * b * b
     return np.where(np.isfinite(c), c, np.inf)
 
 
-# la formula di Hu-Sugiyama dà z* un po' alto e quindi r_s più corto dello 0,3 %: si tara r_s una volta
-# sul punto medio di Planck 2018 (Ω_m = 0,3166, h = 0,6727), dove R torna da solo (1,7503).
-_TARA_RS = float(cmb_R_lA(0.3166, 0.6727)[1] / CMB_MEDIA[1])
+# con le formule di Hu-Sugiyama θ* esce più piccolo dello 0,2 %: si tara una volta sul miglior modello di Planck 2018
+# (ω_b 0,02237, ω_c 0,1200, H0 67,36, Σm_ν 0,06 eV → 100 θ* = 1,04110, Planck 2018 VI, tabella 2).
+_H18 = 0.6736
+_OM18 = (0.02237 + 0.1200 + OMEGA_NU) / _H18 ** 2
+_TARA_TH = float(0.0104110 / cmb_theta(_OM18, _H18, tabelle=_tabelle(0.02237)))
 
 _ZB = np.linspace(0.0, 2.6, 2601)
 
@@ -529,8 +547,8 @@ def distanze_cpl(z, oms, w0, wa):
 
 
 def r_drag(om, h):
-    """Orizzonte sonoro al «drag» (Mpc), formula di fit di DESI DR2 con ω_b = 0,02236 e N_eff = 3,044."""
-    return 147.05 * ((om * h * h - 0.00064) / 0.1432) ** -0.23
+    """Orizzonte sonoro al «drag» (Mpc), formula di fit di DESI DR2 (N_eff = 3,044)."""
+    return 147.05 * ((om * h * h - OMEGA_NU) / 0.1432) ** -0.23 * (OMEGA_B / 0.02236) ** -0.13
 
 
 def chi2_desi_h(desi, oms, H, w0, wa):
@@ -1127,6 +1145,9 @@ def esporta_pagina(d, ris, cartella, avvisa=print):
         "storie": {k: v for k, v in ris["storia"].items()},
         "storie_planck": storie(PUBBLICATI["om_planck"][0], PUBBLICATI["h0_planck"][0], cambia=ris.get("cambia")),
     }
+    futuri = dati_futuri(ris)
+    if futuri:
+        dati["futuri"] = futuri
     if ris.get("cambia") and "cambia" in ris["storia"]:
         c = ris["cambia"]
         dati["cambia"] = {"w0": c["w0"], "wa": c["wa"], "sigma": c["sigma"], "fonte": c["fonte"],
@@ -1343,6 +1364,40 @@ def disegna_espansione(fig, d, ris, chiavi=None):
     ax2.annotate(f"slowest: {-ti:.1f} Gyr ago\n(dark energy takes over)", (ti, s["adot"][i]), (ti - 9, 2.2),
                  arrowprops=dict(arrowstyle="->", color="#92400e"), color="#92400e", fontsize="small")
     ax2.set_title("Braking, then accelerating", fontsize="medium")
+
+
+LUCE_GPC = 0.306601          # distanza percorsa dalla luce in un miliardo di anni, in Gpc
+
+
+def dati_futuri(ris, anni=100.0, passo=0.25):
+    """1.5: i «due futuri» da oggi: a(t), ȧ, fronte di un messaggio di luce partito oggi (distanza comovente,
+    Gpc) e orizzonte degli eventi (solo con Λ: con l'energia oscura che cambia non c'è)."""
+    c = ris.get("cambia")
+    if not c:
+        return None
+    om = ris["piatto"]["om"]
+    h0 = ris["h0"]["h0"]
+    tt = np.arange(0.0, anni + 1e-9, passo)
+    out = {"t": tt.round(3).tolist(), "w0": c["w0"], "wa": c["wa"], "sigma": c["sigma"], "fonte": c["fonte"]}
+    for k, w0, wa in (("lcdm", -1.0, 0.0), ("cambia", c["w0"], c["wa"])):
+        s = storia(om, 1 - om, h0, t_futuro=max(anni, 160.0), passo=0.02, w0=w0, wa=wa, a_max=2e4)
+        t = np.asarray(s["t"]) - s["oggi"]
+        a = np.asarray(s["a"])
+        m = t >= 0
+        t, a, v = t[m], a[m], np.asarray(s["adot"])[m]
+        luce = np.concatenate([[0.0], np.cumsum(0.5 * (1 / a[1:] + 1 / a[:-1]) * np.diff(t))]) * LUCE_GPC
+        d = {"a": np.interp(tt, t, a).round(4).tolist(), "adot": np.interp(tt, t, v).round(4).tolist(),
+             "luce": np.interp(tt, t, luce).round(4).tolist()}
+        if k == "lcdm":
+            # orizzonte degli eventi: luce che parte al tempo t e arriva all'infinito; coda esatta a(t) ∝ e^{H∞ t}
+            h_inf = h0 / GYR * math.sqrt(1 - om)
+            coda = LUCE_GPC / (a[-1] * h_inf)
+            oriz = luce[-1] + coda - luce
+            d["orizzonte"] = np.interp(tt, t, oriz).round(4).tolist()
+        else:
+            d["fine_acc"] = _fine_accelerazione({"t": list(t + s["oggi"]), "adot": list(v), "oggi": s["oggi"]})
+        out[k] = d
+    return out
 
 
 def _fine_accelerazione(s):
@@ -1721,9 +1776,10 @@ def autotest_motore(d=None, ris=None, stampa=print):
     # 1.4: energia oscura che cambia e fondo cosmico
     dmc, _ = distanze_cpl(z, [0.3], -1.0, 0.0)
     prova("w0 = −1, wa = 0 è la costante cosmologica", np.allclose(dmc[0], distanza_trasversa(z, 0.3, 0.7), rtol=2e-4))
-    R, lA = cmb_R_lA(0.3166, 0.6727)
-    prova("fondo cosmico di Planck: R e l_A", abs(R - 1.7502) < 0.002 and abs(lA - 301.471) < 0.01,
-          f"R = {float(R):.4f}, l_A = {float(lA):.2f}")
+    th = float(cmb_theta(_OM18, _H18, tabelle=_tabelle(0.02237)))
+    thp = float(cmb_theta((0.02223 + 0.1199 + OMEGA_NU) / 0.6737 ** 2, 0.6737))
+    prova("fondo cosmico: θ* di Planck 2018 e di Planck PR4", abs(100 * th - 1.04110) < 1e-5 and
+          abs(100 * thp - 1.0411) < 0.0006, f"100 θ* = {100 * th:.5f} e {100 * thp:.5f} (1,04110)")
     s1, s2 = storia(0.3, 0.7, 70.0), storia(0.3, 0.7, 70.0, w0=-1.0 + 1e-9, wa=0.0)
     prova("a(t) con w0–wa uguale a Λ per w = −1", abs(s1["oggi"] - s2["oggi"]) < 0.01 and
           abs(s1["a"][-1] - s2["a"][-1]) / s1["a"][-1] < 1e-3)
@@ -1771,7 +1827,14 @@ TESTI_VIDEO = {
            "vuoto": "Il futuro: le altre galassie spariscono oltre l'orizzonte",
            "fine1": "{ol} % energia oscura · H₀ = {h0} km/s/Mpc",
            "fine2": "l'espansione accelera da {tt} miliardi di anni",
-           "firma": "L'universo che accelera {v} · © 2026 Edoardo Battistel · dati: Pantheon+ (Scolnic+2022, Brout+2022)"},
+           "firma": "L'universo che accelera {v} · © 2026 Edoardo Battistel · dati: Pantheon+ (Scolnic+2022, Brout+2022)",
+           "f_titolo": "Due futuri", "f_lcdm": "Costante cosmologica", "f_cambia": "Energia oscura che cambia",
+           "f_spiega": "Ammassi di galassie nelle distanze di oggi. Anello azzurro: un messaggio di luce partito oggi da noi.",
+           "f_mess": "messaggio: {x} miliardi di anni luce", "f_oriz": "orizzonte: {x} miliardi di anni luce",
+           "f_nessun": "nessun orizzonte: prima o poi le raggiunge tutte",
+           "f_fra": "fra {x} miliardi di anni", "f_asse": "miliardi di anni da oggi", "f_graf": "Grandezza a(t), oggi = 1",
+           "f_fine": "con l'energia oscura che cambia l'accelerazione finisce fra {x} miliardi di anni",
+           "f_nota": "se la tendenza di fondo cosmico + DESI + supernove continuasse ({s} σ): un'estrapolazione"},
     "en": {"titolo": "The accelerating Universe", "nostro": "Our Universe (measured with 1550 supernovae)",
            "confronto": "Matter only, with today's expansion rate", "anni": "billion years after the Big Bang",
            "oggi": "TODAY", "fa": "{x} billion years ago", "fra": "{x} billion years from now",
@@ -1784,7 +1847,14 @@ TESTI_VIDEO = {
            "vuoto": "The future: other galaxies vanish beyond the horizon",
            "fine1": "{ol}% dark energy · H0 = {h0} km/s/Mpc",
            "fine2": "the expansion has been accelerating for {tt} billion years",
-           "firma": "L'universo che accelera {v} · © 2026 Edoardo Battistel · data: Pantheon+ (Scolnic+2022, Brout+2022)"},
+           "firma": "L'universo che accelera {v} · © 2026 Edoardo Battistel · data: Pantheon+ (Scolnic+2022, Brout+2022)",
+           "f_titolo": "Two possible futures", "f_lcdm": "Cosmological constant", "f_cambia": "Evolving dark energy",
+           "f_spiega": "Galaxy clusters at today's distances. Blue ring: a light signal we send today.",
+           "f_mess": "signal: {x} billion light years", "f_oriz": "horizon: {x} billion light years",
+           "f_nessun": "no horizon: the signal eventually reaches them all",
+           "f_fra": "{x} billion years from now", "f_asse": "billion years from today", "f_graf": "Size a(t), today = 1",
+           "f_fine": "with evolving dark energy the acceleration ends in {x} billion years",
+           "f_nota": "if the trend of CMB + DESI + supernovae continued ({s} σ): an extrapolation"},
 }
 
 
@@ -1815,6 +1885,121 @@ def _sprite_galassie(n=6, lato=64, seme=5):
         rgba[..., 3] = np.clip(lum * 1.3, 0, 1) * (r < 1.0)
         out.append(rgba)
     return out
+
+
+def _fotogrammi_futuri(fut, T, n, W, H, lingua, scrivi, fermo=None):
+    """1.5: ultimo capitolo del video, «Due futuri» (da oggi a +100 miliardi di anni)."""
+    from matplotlib.figure import Figure
+    from matplotlib.backends.backend_agg import FigureCanvasAgg
+    from matplotlib.patches import Circle
+    dpi = 100
+    fig = Figure(figsize=(W / dpi, H / dpi), dpi=dpi, facecolor=NERO)
+    FigureCanvasAgg(fig)
+    fmt = (lambda x, c=1: f"{x:.{c}f}".replace(".", ",")) if lingua == "it" else (lambda x, c=1: f"{x:.{c}f}")
+    rng = np.random.default_rng(777)
+    R = 6.5
+    r = R * np.sqrt(rng.random(1500)) * 1.05
+    th = rng.random(1500) * 2 * np.pi
+    x, y = r * np.cos(th), r * np.sin(th)
+    taglia = 4 + 14 * rng.random(1500) ** 2
+    dist = np.hypot(x, y)
+    hq = 0.285 * W / H
+    tt = np.asarray(fut["t"])
+    pannelli = []
+    for i, (k, col, nome) in enumerate((("lcdm", "#fbbf24", T["f_lcdm"]), ("cambia", "#c084fc", T["f_cambia"]))):
+        ax = fig.add_axes([0.03 + 0.305 * i, 0.13, 0.285, hq], facecolor="#03050f")
+        ax.set_xlim(-R, R)
+        ax.set_ylim(-R, R)
+        ax.set_xticks([])
+        ax.set_yticks([])
+        for sp in ax.spines.values():
+            sp.set_color(col)
+            sp.set_linewidth(2.5)
+        ax.set_title(nome, color=col, fontsize=17, loc="left", pad=10)
+        punti = ax.scatter(x, y, s=taglia, c=np.zeros((1500, 4)), linewidths=0)
+        anello = Circle((0, 0), 0.01, fill=False, color="#7dd3fc", lw=2.5)
+        ax.add_patch(anello)
+        oriz = Circle((0, 0), 0.01, fill=False, color="#fbbf24", lw=2.5, ls="--") if k == "lcdm" else None
+        if oriz is not None:
+            ax.add_patch(oriz)
+        ax.scatter([0], [0], s=160, c="#fff7e6", edgecolors="none", zorder=5)
+        t1 = ax.text(0.03, 0.09, "", transform=ax.transAxes, color="#7dd3fc", fontsize=13,
+                     bbox=dict(facecolor="#03050f", alpha=0.8, edgecolor="none"))
+        t2 = ax.text(0.03, 0.03, "" if k == "lcdm" else T["f_nessun"], transform=ax.transAxes,
+                     color="#fbbf24" if k == "lcdm" else "#d8b4fe", fontsize=13,
+                     bbox=dict(facecolor="#03050f", alpha=0.8, edgecolor="none"))
+        pannelli.append((k, punti, anello, oriz, t1, t2))
+    ag = fig.add_axes([0.675, 0.19, 0.3, hq - 0.06], facecolor="#0b1226")
+    for sp in ag.spines.values():
+        sp.set_color("#475569")
+    ag.tick_params(colors="#cbd5e1", labelsize=12)
+    ag.set_yscale("log")
+    ag.set_xlim(0, tt[-1])
+    ag.set_ylim(0.8, 700)
+    ag.set_yticks([1, 10, 100])
+    ag.set_yticklabels(["1", "10", "100"])
+    ag.minorticks_off()
+    ag.set_xlabel(T["f_asse"], color="#cbd5e1", fontsize=13)
+    ag.set_title(T["f_graf"], color="#e2e8f0", fontsize=16, loc="left")
+    curve = {}
+    for k, col, ls in (("lcdm", "#fbbf24", "-"), ("cambia", "#c084fc", "--")):
+        a = np.asarray(fut[k]["a"])
+        ag.plot(tt, a, color=col, lw=1, alpha=0.25, ls=ls)
+        curve[k] = (ag.plot([], [], color=col, lw=3, ls=ls)[0], ag.plot([], [], "o", color=col, ms=9)[0], a)
+    cursore = ag.axvline(0, color="#fde68a", lw=1.2, alpha=0.8)
+    fig.text(0.03, 0.93, T["f_titolo"], color="#fde68a", fontsize=40, weight="bold", va="center")
+    orologio = fig.text(0.97, 0.935, "", color="#fde68a", fontsize=40, weight="bold", ha="right", va="center")
+    fig.text(0.03, 0.82, T["f_spiega"], color="#94a3b8", fontsize=18, va="center")
+    fa = fut["cambia"].get("fine_acc")
+    fine = fig.text(0.5, 0.075, "", color="#d8b4fe", fontsize=22, ha="center", va="center", weight="bold")
+    fig.text(0.5, 0.038, T["f_nota"].format(s=fmt(fut["sigma"])), color="#94a3b8", fontsize=15, ha="center", va="center")
+    fig.text(0.985, 0.006, T["firma"].format(v=VERSIONE), color="#64748b", fontsize=10, ha="right", va="bottom")
+    tmax = tt[-1]
+    for i in range(n):
+        if fermo is not None and fermo.is_set():
+            raise RuntimeError("video interrotto")
+        t = tmax * min(1.0, i / max(n * 0.85 - 1, 1))        # l'ultimo 15 % resta fermo sul futuro lontano
+        for k, punti, anello, oriz, t1, t2 in pannelli:
+            m = fut[k]
+            luce = float(np.interp(t, tt, m["luce"]))
+            col = np.tile(np.array([1.0, 0.925, 0.78, 0.75]), (1500, 1))
+            presa = dist <= luce
+            col[presa] = (0.63, 0.9, 1.0, 0.95)
+            anello.set_radius(max(luce, 0.01))
+            t1.set_text(T["f_mess"].format(x=fmt(luce * 3.2616)))
+            if oriz is not None:
+                o = float(np.interp(t, tt, m["orizzonte"]))
+                fuori = dist > o
+                col[fuori & ~presa] = (0.59, 0.27, 0.24, 0.3)
+                col[fuori & presa] = (0.35, 0.59, 0.73, 0.4)
+                oriz.set_radius(max(o, 0.02))
+                t2.set_text(T["f_oriz"].format(x=fmt(o * 3.2616)))
+            punti.set_facecolors(col)
+        for k, (lin, pto, a) in curve.items():
+            msk = tt <= t
+            lin.set_data(tt[msk], a[msk])
+            pto.set_data([t], [float(np.interp(t, tt, a))])
+        cursore.set_xdata([t, t])
+        orologio.set_text(T["oggi"] if t < 0.1 else T["f_fra"].format(x=fmt(t, 0 if t >= 10 else 1)))
+        fine.set_text(T["f_fine"].format(x=fmt(fa, 0)) if fa and t >= fa else "")
+        fig.canvas.draw()
+        scrivi(np.asarray(fig.canvas.buffer_rgba()).tobytes())
+
+
+def _suono_futuri(fut, durata, frequenza=44100):
+    """Due toni: la velocità di espansione con Λ (sale sempre) e con l'energia oscura che cambia (poi scende)."""
+    n = int(durata * frequenza)
+    tt = np.asarray(fut["t"])
+    t = tt[-1] * np.minimum(1.0, np.arange(n) / max(n * 0.85 - 1, 1))
+    seg = np.zeros(n)
+    for k, peso in (("lcdm", 0.5), ("cambia", 0.5)):
+        v = np.interp(t, tt, fut[k]["adot"])
+        f = np.clip(330 * np.exp(0.8 * np.log(np.clip(v, 0.05, 50))), 80, 1600) * (1.0 if k == "lcdm" else 1.5)
+        fase = 2 * np.pi * np.cumsum(f) / frequenza
+        seg += peso * (0.55 * np.sin(fase) + 0.15 * np.sin(2 * fase))
+    inv = np.minimum(1, np.minimum(np.arange(n), n - np.arange(n)) / (0.4 * frequenza))
+    seg *= inv
+    return seg / max(1e-9, np.abs(seg).max()) * 0.8
 
 
 def video(ris, percorso, secondi=60, fps=30, lingua="it", avvisa=print, fermo=None, env=None, con_suono=True):
@@ -1902,9 +2087,21 @@ def video(ris, percorso, secondi=60, fps=30, lingua="it", avvisa=print, fermo=No
     # suono (stessa linea del tempo del video)
     tmp = Path(tempfile.mkdtemp(prefix="eo_video_"))
     wav = None
+    fut = dati_futuri(ris)
+    secondi_f = secondi / 3 if fut else 0          # 1.5: capitolo «Due futuri» alla fine
+    n_f = int(round(secondi_f * fps))
     if con_suono:
         info = suono_espansione(ris, tmp, durata=secondi, t_max=t_max)
         wav = tmp / info["wav"]
+        if n_f:
+            with wave.open(str(wav), "rb") as wv:
+                prima = np.frombuffer(wv.readframes(wv.getnframes()), "<i2").astype(float) / 32767
+            tutto = np.concatenate([prima, _suono_futuri(fut, n_f / fps)])
+            with wave.open(str(wav), "wb") as wv:
+                wv.setnchannels(1)
+                wv.setsampwidth(2)
+                wv.setframerate(44100)
+                wv.writeframes((tutto * 32767).astype("<i2").tobytes())
     muto = tmp / "muto.mp4"
     cmd = [ffmpeg, "-y", "-loglevel", "error", "-f", "rawvideo", "-pix_fmt", "rgba", "-s", f"{W}x{H}", "-r", str(fps),
            "-i", "-", "-c:v", "libx264", "-preset", "veryfast", "-crf", "20", "-pix_fmt", "yuv420p", str(muto)]
@@ -2009,7 +2206,10 @@ def video(ris, percorso, secondi=60, fps=30, lingua="it", avvisa=print, fermo=No
             proc.stdin.write(fot.tobytes())
             if k % (fps * 5) == 0 and k:
                 resto = (time.time() - t0) / k * (n - k)
-                avvisa(f"video: {k}/{n} fotogrammi ({resto:.0f} s alla fine)")
+                avvisa(f"video: {k}/{n + n_f} fotogrammi ({resto + n_f * (time.time() - t0) / k:.0f} s alla fine)")
+        if n_f:
+            avvisa("video: capitolo «Due futuri»…")
+            _fotogrammi_futuri(fut, T, n_f, W, H, lingua, proc.stdin.write, fermo)
         proc.stdin.close()
         if proc.wait() != 0:
             raise RuntimeError("ffmpeg: " + proc.stderr.read().decode("utf-8", "replace")[-500:])

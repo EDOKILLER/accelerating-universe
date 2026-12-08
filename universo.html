@@ -63,6 +63,7 @@
 <div id="schede" class="pannello">
   <button id="s_viaggio" class="attivo">Il viaggio tra le supernove</button>
   <button id="s_gonfia">L'universo che si gonfia</button>
+  <button id="s_futuri">Due futuri</button>
 </div>
 <div id="orologio" class="pannello"><div class="grande" id="o_grande">–</div><div class="sotto" id="o_sotto">–</div></div>
 <div id="spiega" class="pannello"></div>
@@ -86,6 +87,12 @@
     <select id="velocita2"><option value="0.5">lento</option><option value="1" selected>normale</option><option value="2">veloce</option></select>
     <label><input type="checkbox" id="k_suono_g"> suono</label>
   </span>
+  <span id="c_futuri" style="display:none">
+    <button id="b_play3" class="attivo">Pausa</button>
+    <button id="b_oggi">Da oggi</button>
+    <select id="velocita3" title="Velocità"><option value="0.5">lento</option><option value="1" selected>normale</option><option value="2">veloce</option></select>
+    <label><input type="checkbox" id="k_suono_f"> suono</label>
+  </span>
   <button id="b_nascondi" title="Tasto H">Nascondi i riquadri</button>
 </div>
 <button id="mostra_riquadri" title="Tasto H">Mostra i riquadri (H)</button>
@@ -96,7 +103,7 @@
 <script src="dati_universo.js"></script>
 <script>
 "use strict";
-// L'universo che accelera 1.0 – pagina WebGL · © 2026 Edoardo Battistel · licenza BSD-3
+// L'universo che accelera 1.5 – pagina WebGL · © 2026 Edoardo Battistel · licenza BSD-3
 if (typeof DATI_UNIVERSO === "undefined") {
   const a = document.getElementById("avviso"); a.style.display = "block";
   a.textContent = "Mancano i dati (dati_universo.js): apri la pagina dal programma «L'universo che accelera».";
@@ -400,7 +407,7 @@ function spiegaViaggio() {
   <p>Partiamo dalla Via Lattea e voliamo verso l'esterno. Andare lontano è <b>andare indietro nel tempo</b>: il guscio dorato segna fin dove arriviamo, e le supernove si accendono quando le raggiunge.</p>
   <p>Queste esplosioni hanno tutte la stessa luminosità vera, quindi dalla luce che arriva si sa quanto sono lontane. Le più lontane sono <b>più deboli di quanto permetterebbe un universo che rallenta</b> (diagramma qui sotto): l'espansione accelera. Nobel per la fisica 2011.</p>
   <p>Con questi dati il programma trova: <span class="num">${virgola(100 * P.ol, 0)} %</span> di energia oscura, H₀ = <span class="num">${virgola(P.h0, 1)}</span> km/s/Mpc, accelerazione cominciata <span class="num">${virgola(P.t_t_fa, 1)}</span> miliardi di anni fa.</p>
-  <p class="piccolo">Clic su una supernova: la sua scheda. Trascina per girare, rotella o frecce su/giù per avvicinarti, frecce sinistra/destra per spostarti. Spazio = pausa, H = nasconde i riquadri, 2 = l'universo che si gonfia.</p>`;
+  <p class="piccolo">Clic su una supernova: la sua scheda. Trascina per girare, rotella o frecce su/giù per avvicinarti, frecce sinistra/destra per spostarti. Spazio = pausa, H = nasconde i riquadri, 2 = l'universo che si gonfia, 3 = due futuri.</p>`;
 }
 function spiegaGonfia() {
   $("spiega").innerHTML = `<h2>L'universo che si gonfia</h2>
@@ -409,7 +416,7 @@ function spiegaGonfia() {
   <p>Confrontalo con gli universi «sbagliati», con la stessa velocità di espansione di oggi: con <b>solo materia</b> avrebbe appena <span class="num">${virgola(storie().materia.oggi, 1)}</span> miliardi di anni, meno delle stelle più vecchie degli ammassi globulari; con <b>molta materia</b> un giorno si fermerebbe e ricadrebbe su sé stesso (Big Crunch).</p>${C_CAMBIA ? `
   <p><b>Energia oscura che cambia</b> (tratteggio viola): fondo cosmico, BAO di DESI e supernove insieme preferiscono di poco (${virgola(D.cambia.sigma, 1)} σ) un'energia oscura che si indebolisce. Se continuasse così, l'accelerazione finirebbe ${D.cambia.fine_acc ? `fra circa <span class="num">${virgola(D.cambia.fine_acc, 0)}</span> miliardi di anni` : "nel futuro"}: due futuri molto diversi a partire dallo stesso passato.</p>` : ""}
   <p class="piccolo">Età con H₀ = ${virgola(P.h0, 1)} (supernove + Cefeidi): ${virgola(P.eta, 1)} miliardi di anni; con H₀ = ${virgola(P.h0_planck, 1)} (Planck): ${virgola(P.eta_h0_planck, 1)}. La differenza fra i due H₀ è la «tensione di Hubble»: le due misure vengono da metodi diversi (vicino contro universo giovane) e non si è ancora capito perché non coincidano.</p>
-  <p class="piccolo">Spazio = pausa, 1 = il viaggio tra le supernove, H = nasconde i riquadri.</p>`;
+  <p class="piccolo">Spazio = pausa, 1 = il viaggio tra le supernove, 3 = due futuri, H = nasconde i riquadri.</p>`;
 }
 
 // ------------------------------------------------------------------ l'universo che si gonfia (2D)
@@ -544,7 +551,7 @@ function disegnaGrafico(g, x0, y0, W, H, t, legH = 120) {
 function disegnaGonfia(dt) {
   const c = $("tela2"), g = c.getContext("2d"), W = c.width, H = c.height;
   const st = storie();
-  if (G.play) { G.t += dt * 0.65 * G.vel; if (G.t > T_FINE()) { G.t = 0; if (QUIETO) cambiaSezione("viaggio"); } }
+  if (G.play) { G.t += dt * 0.65 * G.vel; if (G.t > T_FINE()) { G.t = 0; if (QUIETO) cambiaSezione(FUT ? "futuri" : "viaggio"); } }
   const t = G.t;
   g.setTransform(1, 0, 0, 1, 0, 0); g.fillStyle = "#02030a"; g.fillRect(0, 0, W, H);
   const pix = Math.max(1, window.devicePixelRatio || 1);
@@ -578,6 +585,142 @@ function disegnaGonfia(dt) {
   if ($("k_suono_g").checked && G.play) suonaVelocita(v); else fermaTono();
 }
 
+// ------------------------------------------------------------------ due futuri (1.5)
+// Stessa porzione di universo in coordinate comoventi (distanze di oggi): gli ammassi stanno fermi, l'espansione
+// si vede nell'anello di luce di un messaggio partito oggi da noi e, con Λ, nell'orizzonte degli eventi che si stringe.
+const FUT = D.futuri || null;
+const F = { t: 0, play: true, vel: 1, fermo: 0 };
+const R_FIN = 6.5;                               // raggio della finestra in Gpc (distanze di oggi)
+const AMMASSI = [];
+{
+  let s2 = 777; const c2 = () => (s2 = (s2 * 16807) % 2147483647) / 2147483647;
+  for (let i = 0; i < 1500; i++) {               // dentro un disco; un po' di grumi come la ragnatela cosmica
+    let r = R_FIN * Math.sqrt(c2()) * 1.05, th = c2() * 2 * Math.PI;
+    if (i % 3 === 0 && AMMASSI.length) { const b = AMMASSI[Math.floor(c2() * AMMASSI.length)]; r = Math.hypot(b.x, b.y) + (c2() - 0.5) * 0.5; th = Math.atan2(b.y, b.x) + (c2() - 0.5) * 0.25; }
+    AMMASSI.push({ x: r * Math.cos(th), y: r * Math.sin(th), m: 0.5 + c2() * c2() * 1.6, f: c2() * 6.28 });
+  }
+}
+function fDi(arr, t) { const i = t / 0.25, k = Math.floor(i); if (k + 1 >= arr.length) return arr[arr.length - 1]; return arr[k] + (arr[k + 1] - arr[k]) * (i - k); }
+const GLY = 3.2616;                              // miliardi di anni luce per Gpc
+function finestraFuturo(g, x0, y0, L, t, chiave, titolo, colore) {
+  const m = FUT[chiave], cx = x0 + L / 2, cy = y0 + L / 2, sc = L / 2 / R_FIN;
+  const luce = fDi(m.luce, t), oriz = m.orizzonte ? fDi(m.orizzonte, t) : null;
+  g.save(); g.beginPath(); g.rect(x0, y0, L, L); g.clip();
+  g.fillStyle = "#03050f"; g.fillRect(x0, y0, L, L);
+  let raggiungibili = 0, raggiunte = 0;
+  for (const p of AMMASSI) {
+    const d = Math.hypot(p.x, p.y), x = cx + p.x * sc, y = cy + p.y * sc;
+    const fuori = oriz !== null && d > oriz, presa = d <= luce;
+    if (!fuori) raggiungibili++;
+    if (presa) raggiunte++;
+    let col, al, rr = (1.2 + p.m) * Math.max(0.7, L / 520);
+    if (fuori && presa) { col = "90,150,185"; al = 0.4; }        // hanno ricevuto il messaggio, ma la risposta non arriverà mai
+    else if (fuori) { col = "150,70,60"; al = 0.28; }            // dietro l'orizzonte: la loro luce di domani non arriverà mai
+    else if (presa) { col = "160,230,255"; al = 0.95; rr *= 1.15; }  // il nostro messaggio le ha raggiunte
+    else { col = "255,236,200"; al = 0.75; }
+    g.fillStyle = `rgba(${col},${al})`; g.beginPath(); g.arc(x, y, rr, 0, 7); g.fill();
+  }
+  // il messaggio di luce partito oggi
+  if (luce > 0.01) {
+    const rl = luce * sc;
+    const gr = g.createRadialGradient(cx, cy, Math.max(0, rl - 14), cx, cy, rl + 4);
+    gr.addColorStop(0, "rgba(56,189,248,0)"); gr.addColorStop(0.75, "rgba(56,189,248,0.25)"); gr.addColorStop(1, "rgba(125,211,252,0)");
+    g.fillStyle = gr; g.beginPath(); g.arc(cx, cy, rl + 4, 0, 7); g.fill();
+    g.strokeStyle = "#7dd3fc"; g.lineWidth = 2; g.beginPath(); g.arc(cx, cy, rl, 0, 7); g.stroke();
+  }
+  // orizzonte degli eventi (solo Λ)
+  if (oriz !== null) {
+    g.strokeStyle = "#fbbf24"; g.lineWidth = 2.5; g.setLineDash([9, 7]); g.beginPath(); g.arc(cx, cy, Math.max(2, oriz * sc), 0, 7); g.stroke(); g.setLineDash([]);
+  }
+  // noi: la Via Lattea al centro
+  const gr2 = g.createRadialGradient(cx, cy, 0, cx, cy, 9); gr2.addColorStop(0, "rgba(255,250,235,1)"); gr2.addColorStop(1, "rgba(255,200,120,0)");
+  g.fillStyle = gr2; g.beginPath(); g.arc(cx, cy, 9, 0, 7); g.fill();
+  // scritte dentro la finestra
+  const scrivi = corto => {
+    const al = corto ? "mld a.l." : "miliardi di anni luce", r = [["#7dd3fc", `${corto ? "messaggio" : "messaggio partito oggi"}: ${virgola(luce * GLY, 1)} ${al}`]];
+    if (oriz !== null) r.push(["#fbbf24", `orizzonte a ${virgola(oriz * GLY, 1)} ${al}`],
+                              ["#fbbf24", `${corto ? "raggiungibili" : "galassie ancora raggiungibili"}: ${Math.round(100 * raggiungibili / AMMASSI.length)} %`]);
+    else r.push(["#d8b4fe", "nessun orizzonte:"], ["#d8b4fe", corto ? "le raggiungerà tutte" : "prima o poi le raggiunge tutte"]);
+    return r;
+  };
+  g.font = "14px Ubuntu, sans-serif";
+  const larga = r => Math.max(...r.map(x => g.measureText(x[1]).width));
+  let righe = scrivi(false), lmax = larga(righe);
+  if (14 * (L - 24) / lmax < 10) { righe = scrivi(true); lmax = larga(righe); }
+  const fs = Math.max(9, Math.min(15, Math.round(L / 30), 14 * (L - 24) / lmax)), passoR = fs * 1.3;
+  g.fillStyle = "rgba(3,5,15,0.78)"; g.fillRect(x0, y0 + L - 10 - passoR * righe.length, L, 10 + passoR * righe.length);
+  g.font = `${fs}px Ubuntu, sans-serif`; g.textAlign = "left";
+  righe.forEach(([col, tx], i) => { g.fillStyle = col; g.fillText(tx, x0 + 10, y0 + L - 10 - passoR * (righe.length - 1 - i) - 3); });
+  g.restore();
+  g.strokeStyle = colore; g.lineWidth = 3; g.strokeRect(x0, y0, L, L);
+  g.font = `600 ${Math.round(L / 22)}px Ubuntu, sans-serif`; g.fillStyle = colore; g.textAlign = "left"; g.fillText(titolo, x0 + 4, y0 - 12);
+  return { raggiunte };
+}
+function graficoFuturi(g, x0, y0, W, H, t) {
+  const tmax = 100, amin = 0.8, amax = 600, X = tt => x0 + tt / tmax * W;
+  const Y = a => y0 + H - (Math.log(Math.min(Math.max(a, amin), amax)) - Math.log(amin)) / (Math.log(amax) - Math.log(amin)) * H;
+  g.fillStyle = "rgba(8,10,26,0.75)"; g.fillRect(x0 - 70, y0 - 50, W + 90, H + 50 + 50 + 70);
+  g.strokeStyle = "rgba(148,163,184,0.4)"; g.lineWidth = 1; g.strokeRect(x0, y0, W, H);
+  g.font = "15px Ubuntu, sans-serif"; g.fillStyle = "#94a3b8"; g.textAlign = "center";
+  for (let tt = 0; tt <= tmax; tt += 20) g.fillText(tt, X(tt), y0 + H + 20);
+  g.fillText("miliardi di anni da oggi", x0 + W / 2, y0 + H + 42);
+  g.textAlign = "right"; for (const a of [1, 10, 100]) { g.fillText(a, x0 - 8, Y(a) + 5); g.strokeStyle = "rgba(148,163,184,0.15)"; g.beginPath(); g.moveTo(x0, Y(a)); g.lineTo(x0 + W, Y(a)); g.stroke(); }
+  g.save(); g.translate(x0 - 44, y0 + H / 2); g.rotate(-Math.PI / 2); g.textAlign = "center"; g.fillText("grandezza a(t), oggi = 1", 0, 0); g.restore();
+  const tit = "Quanto crescerà l'universo"; g.font = "600 18px Ubuntu, sans-serif";
+  g.font = `600 ${Math.min(18, Math.floor(18 * (W + 40) / g.measureText(tit).width))}px Ubuntu, sans-serif`;
+  g.fillStyle = "#e5e7eb"; g.textAlign = "left"; g.fillText(tit, x0 - 40, y0 - 18);
+  for (const [k, col] of [["lcdm", "#fbbf24"], ["cambia", "#c084fc"]]) {
+    const a = FUT[k].a; g.strokeStyle = col; g.lineWidth = 3; if (k === "cambia") g.setLineDash([9, 6]);
+    g.beginPath(); for (let i = 0; i < a.length; i++) { const x = X(FUT.t[i]), y = Y(a[i]); i ? g.lineTo(x, y) : g.moveTo(x, y); } g.stroke(); g.setLineDash([]);
+    g.fillStyle = col; g.beginPath(); g.arc(X(t), Y(fDi(a, t)), 6, 0, 7); g.fill();
+  }
+  const fa = FUT.cambia.fine_acc;
+  if (fa) { g.fillStyle = "#d8b4fe"; g.beginPath(); g.arc(X(fa), Y(fDi(FUT.cambia.a, fa)), 4, 0, 7); g.fill(); }
+  g.strokeStyle = "rgba(253,230,138,0.8)"; g.lineWidth = 1.5; g.beginPath(); g.moveTo(X(t), y0); g.lineTo(X(t), y0 + H); g.stroke();
+  g.font = "14px Ubuntu, sans-serif"; g.textAlign = "left";
+  g.fillStyle = "#fbbf24"; g.fillRect(x0 - 60, y0 + H + 58, 22, 5); g.fillStyle = "#e5e7eb"; g.fillText(`costante cosmologica: ×${migliaia(fDi(FUT.lcdm.a, t))}`, x0 - 30, y0 + H + 65);
+  g.fillStyle = "#c084fc"; g.fillRect(x0 - 60, y0 + H + 80, 9, 5); g.fillRect(x0 - 47, y0 + H + 80, 9, 5); g.fillStyle = "#e5e7eb"; g.fillText(`energia oscura che cambia: ×${virgola(fDi(FUT.cambia.a, t), 1)}`, x0 - 30, y0 + H + 87);
+}
+function disegnaFuturi(dt) {
+  const c = $("tela2"), g = c.getContext("2d"), W = c.width, H = c.height;
+  if (F.play) {
+    if (F.t < 100) F.t = Math.min(100, F.t + dt * 2.0 * F.vel);
+    else if ((F.fermo += dt) > 4) { F.t = 0; F.fermo = 0; if (QUIETO) cambiaSezione("viaggio"); }
+  }
+  const t = F.t;
+  g.setTransform(1, 0, 0, 1, 0, 0); g.fillStyle = "#02030a"; g.fillRect(0, 0, W, H);
+  const pix = Math.max(1, window.devicePixelRatio || 1); g.scale(pix, pix);
+  const w = W / pix, h = H / pix, quieto = document.body.classList.contains("quieto");
+  const sinistra = quieto ? 40 : LAY.sinistra, destra = quieto ? 40 : Math.min(460, Math.max(300, w * 0.26));
+  const y0 = quieto ? 60 : LAY.alto + 34, fondo = quieto ? h - 40 : LAY.basso - 8;
+  const L = Math.max(120, Math.min(fondo - y0, (w - sinistra - destra - 30) / 2.12));
+  const xs = sinistra + Math.max(0, (w - sinistra - destra - 2.12 * L) / 2);
+  finestraFuturo(g, xs, y0, L, t, "lcdm", "Costante cosmologica", "#fbbf24");
+  finestraFuturo(g, xs + L * 1.12, y0, L, t, "cambia", "Energia oscura che cambia", "#c084fc");
+  if (!quieto) {
+    const ro = $("orologio").getBoundingClientRect();
+    const gx = w - destra + 70, gw = destra - 100, gy = ro.right < w - destra - 10 ? 110 : LAY.alto + 40;
+    const gh = Math.max(80, Math.min(300, fondo - gy - 140));
+    graficoFuturi(g, gx, gy, gw, gh, t);
+  }
+  $("o_grande").textContent = t < 0.1 ? "OGGI" : `fra ${virgola(t, t < 10 ? 1 : 0)} miliardi di anni`;
+  $("o_sotto").textContent = `${virgola(P.eta + t, 1)} miliardi di anni dal Big Bang`;
+  const fa = FUT.cambia.fine_acc, v = fDi(FUT.cambia.adot, t), vl = fDi(FUT.lcdm.adot, t);
+  $("fase").style.display = QUIETO ? "none" : "block";
+  if (!fa || t < fa) { $("fase_titolo").textContent = "Accelerano tutti e due"; $("fase_titolo").style.color = "#fbbf24";
+    $("fase_testo").textContent = `Velocità di espansione: ${virgola(vl, 2)} (Λ) e ${virgola(v, 2)} (che cambia) volte quella di oggi.`; }
+  else { $("fase_titolo").textContent = "Le strade si separano"; $("fase_titolo").style.color = "#c084fc";
+    $("fase_testo").textContent = `Con Λ l'espansione corre sempre di più (${vl < 1000 ? virgola(vl, 1) : migliaia(vl)} volte oggi); con l'energia oscura che cambia frena di nuovo (${virgola(v, 2)} volte oggi).`; }
+  if ($("k_suono_f").checked && F.play) suonaVelocita(Math.min(v, 6)); else if (sezione === "futuri") fermaTono();
+}
+function spiegaFuturi() {
+  $("spiega").innerHTML = `<h2>Due futuri</h2>
+  <p>Che cosa succederà? Dipende da com'è fatta l'energia oscura. Le due finestre mostrano la stessa parte di universo, con gli ammassi di galassie nella <b>posizione di oggi</b>: noi siamo al centro.</p>
+  <p>Oggi mandiamo un <b>messaggio di luce</b> (l'anello azzurro). Se l'energia oscura è la <b>costante cosmologica</b>, lo spazio corre così in fretta che il messaggio non andrà mai oltre <span class="num">${virgola(FUT.lcdm.orizzonte[0] * GLY, 1)}</span> miliardi di anni luce, e il cerchio d'oro, l'<b>orizzonte</b>, si stringe: le galassie fuori si spengono per sempre.</p>
+  <p>Se l'energia oscura <b>cambia</b> come suggeriscono fondo cosmico, DESI e supernove (${virgola(FUT.sigma, 1)} σ, w0 = ${virgola(FUT.w0, 2)}, wa = ${virgola(FUT.wa, 2)}), l'accelerazione finisce ${FUT.cambia.fine_acc ? `fra circa <span class="num">${virgola(FUT.cambia.fine_acc, 0)}</span> miliardi di anni` : "nel futuro"} e non c'è orizzonte: prima o poi il messaggio le raggiunge tutte.</p>
+  <p class="piccolo">È un'estrapolazione: la formula w0–wa descrive il passato misurato, non è detto che valga per il futuro. Spazio = pausa, 1 e 2 = le altre sezioni, H = nasconde i riquadri.</p>`;
+}
+
 // ------------------------------------------------------------------ suoni (WebAudio)
 let audio = null, tono = null, guadagno = null;
 function assicuraAudio() { if (!audio) { try { audio = new (window.AudioContext || window.webkitAudioContext)(); } catch (e) { audio = null; } } if (audio && audio.state === "suspended") audio.resume(); return audio; }
@@ -606,18 +749,28 @@ function suonaPassaggi() {
 // ------------------------------------------------------------------ comandi
 function cambiaSezione(s) {
   sezione = s;
+  if (s === "futuri" && !FUT) s = sezione = "viaggio";
   $("s_viaggio").classList.toggle("attivo", s === "viaggio"); $("s_gonfia").classList.toggle("attivo", s === "gonfia");
-  $("gl").style.display = s === "viaggio" ? "block" : "none"; $("tela2").style.display = s === "gonfia" ? "block" : "none";
+  $("s_futuri").classList.toggle("attivo", s === "futuri");
+  $("gl").style.display = s === "viaggio" ? "block" : "none"; $("tela2").style.display = s !== "viaggio" ? "block" : "none";
   $("sopra").style.display = s === "viaggio" ? "block" : "none";
   $("c_viaggio").style.display = s === "viaggio" ? "contents" : "none"; $("c_gonfia").style.display = s === "gonfia" ? "contents" : "none";
+  $("c_futuri").style.display = s === "futuri" ? "contents" : "none";
   $("mini").classList.toggle("nascosto", s !== "viaggio"); $("scheda").classList.toggle("nascosto", s !== "viaggio");
   $("fase").style.display = "none";
-  if (s === "viaggio") { spiegaViaggio(); fermaTono(); } else spiegaGonfia();
+  fermaTono();
+  if (s === "viaggio") spiegaViaggio(); else if (s === "gonfia") spiegaGonfia(); else spiegaFuturi();
   if (typeof disponi === "function" && typeof LAY !== "undefined") disponi();
   if (s === "gonfia" && QUIETO) G.t = 0;
+  if (s === "futuri" && QUIETO) { F.t = 0; F.fermo = 0; }
   if (s === "viaggio" && QUIETO) { V.D = V.Dmin; V.volo = true; }
 }
 $("s_viaggio").onclick = () => cambiaSezione("viaggio"); $("s_gonfia").onclick = () => cambiaSezione("gonfia");
+$("s_futuri").onclick = () => cambiaSezione("futuri");
+if (!FUT) $("s_futuri").style.display = "none";
+$("b_play3").onclick = () => { F.play = !F.play; $("b_play3").textContent = F.play ? "Pausa" : "Avvia"; $("b_play3").classList.toggle("attivo", F.play); };
+$("b_oggi").onclick = () => { F.t = 0; F.fermo = 0; F.play = true; $("b_play3").textContent = "Pausa"; $("b_play3").classList.add("attivo"); };
+$("velocita3").onchange = e => F.vel = +e.target.value;
 $("b_vola").onclick = () => { V.volo = !V.volo; $("b_vola").textContent = V.volo ? "Pausa" : "Vola"; $("b_vola").classList.toggle("attivo", V.volo); };
 $("b_ricomincia").onclick = () => { V.D = V.Dmin; V.R = 0.05; V.centro = [0, 0, 0]; V.volo = true; $("b_vola").textContent = "Pausa"; $("b_vola").classList.add("attivo"); };
 $("velocita").onchange = e => V.vel = +e.target.value;
@@ -626,15 +779,16 @@ $("b_play").onclick = () => { G.play = !G.play; $("b_play").textContent = G.play
 $("b_inizio").onclick = () => { G.t = 0; G.play = true; $("b_play").textContent = "Pausa"; $("b_play").classList.add("attivo"); };
 $("confronto").onchange = e => G.confronto = e.target.value;
 $("scelta_h0").onchange = e => { G.h0 = e.target.value; spiegaGonfia(); };
-for (const id of ["k_suono_v", "k_suono_g"]) $(id).onchange = e => { if (e.target.checked) assicuraAudio(); else fermaTono(); };
+for (const id of ["k_suono_v", "k_suono_g", "k_suono_f"]) $(id).onchange = e => { if (e.target.checked) assicuraAudio(); else fermaTono(); };
 $("b_nascondi").onclick = () => { document.body.classList.toggle("quieto"); disponi(); };
 $("mostra_riquadri").onclick = () => { document.body.classList.remove("quieto"); disponi(); };
 window.addEventListener("keydown", e => {
   if (e.target.tagName === "SELECT") return;
-  if (e.key === " ") { (sezione === "viaggio" ? $("b_vola") : $("b_play")).click(); e.preventDefault(); }
+  if (e.key === " ") { (sezione === "viaggio" ? $("b_vola") : sezione === "gonfia" ? $("b_play") : $("b_play3")).click(); e.preventDefault(); }
   else if (e.key === "h" || e.key === "H") { document.body.classList.toggle("quieto"); disponi(); }
   else if (e.key === "1") cambiaSezione("viaggio");
   else if (e.key === "2") cambiaSezione("gonfia");
+  else if (e.key === "3" && FUT) cambiaSezione("futuri");
   else if (sezione === "viaggio") {
     const passo = V.R * 0.12;
     if (e.key === "ArrowUp") { V.R = Math.max(0.01, V.R * 0.88); fermaVolo(); }
@@ -725,8 +879,8 @@ function misura() {
   for (const id of ["gl", "sopra", "tela2"]) { const c = $(id); c.width = Math.round(innerWidth * pix); c.height = Math.round(innerHeight * pix); }
 }
 window.addEventListener("resize", () => { misura(); disponi(); });
-misura(); creaSprite(); cambiaSezione(QS.get("sezione") === "gonfia" ? "gonfia" : "viaggio");
-if (QS.has("t")) G.t = +QS.get("t");
+misura(); creaSprite(); cambiaSezione(["gonfia", "futuri"].includes(QS.get("sezione")) ? QS.get("sezione") : "viaggio");
+if (QS.has("t")) { G.t = +QS.get("t"); F.t = +QS.get("t"); }
 if (QS.has("d")) { V.D = +QS.get("d"); V.R = V.D * 1.9; }
 if (QS.has("sn")) { const s = SN.find(x => x.cid === QS.get("sn")); if (s) mostraScheda(s); }
 let ultimo = performance.now(), conta = 0;
@@ -734,7 +888,7 @@ disponi();
 function ciclo(ora) {
   const dt = Math.min(0.1, (ora - ultimo) / 1000); ultimo = ora;
   if (++conta % 10 === 0) disponi();
-  if (sezione === "viaggio" && gl) disegnaViaggio(dt); else if (sezione === "gonfia") disegnaGonfia(dt);
+  if (sezione === "viaggio" && gl) disegnaViaggio(dt); else if (sezione === "gonfia") disegnaGonfia(dt); else if (sezione === "futuri") disegnaFuturi(dt);
   requestAnimationFrame(ciclo);
 }
 requestAnimationFrame(ciclo);
