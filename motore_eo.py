@@ -1,6 +1,6 @@
 # -*- coding: utf-8 -*-
 """
-L'universo che accelera 1.2 – motore dei calcoli (senza finestra)
+L'universo che accelera 1.3 – motore dei calcoli (senza finestra)
 © 2026 Edoardo Battistel · licenza BSD-3
 
 Dati: Pantheon+ (Scolnic et al. 2022, Brout et al. 2022) con la matrice di covarianza STAT+SYS;
@@ -18,11 +18,11 @@ from pathlib import Path
 
 import numpy as np
 
-VERSIONE = "1.2"
+VERSIONE = "1.3"
 FIRMA = "© 2026 Edoardo Battistel"
 DATI = Path.home() / "Scrivania" / "Astronomia" / "Energia_oscura"
 RISULTATI = DATI / "Risultati"
-UA = "Astropy-EnergiaOscura/1.2 (programma personale)"
+UA = "Astropy-EnergiaOscura/1.3 (programma personale)"
 C_KMS = 299792.458
 GYR = 977.792          # 1/(km/s/Mpc) in miliardi di anni
 REPO = "https://raw.githubusercontent.com/PantheonPlusSH0ES/DataRelease/main/Pantheon%2B_Data/4_DISTANCES_AND_COVAR/"
@@ -1214,3 +1214,296 @@ def autotest_motore(d=None, ris=None, stampa=print):
             prova("DESI DR2 Ω_m piatto (pubblicato 0,2975 ± 0,0086)", abs(ris["desi_piatto"]["om"] - 0.2975) < 0.02,
                   f"{ris['desi_piatto']['om']:.3f} ± {ris['desi_piatto']['om_err']:.3f}")
     return sum(prove), len(prove)
+
+
+# ======================================================================= video MP4 (1.3)
+TESTI_VIDEO = {
+    "it": {"titolo": "L'universo che accelera", "nostro": "Il nostro universo (misurato con 1550 supernove)",
+           "confronto": "Solo materia, con la stessa espansione di oggi", "anni": "miliardi di anni dal Big Bang",
+           "oggi": "OGGI", "fa": "{x} miliardi di anni fa", "fra": "fra {x} miliardi di anni",
+           "bigbang": "Il Big Bang: gas caldissimo, ancora niente galassie",
+           "spiega": "Le galassie non si muovono: è lo spazio tra loro che cresce. Stessa espansione di oggi, due storie diverse.",
+           "frena": "Frena: la gravità della materia rallenta l'espansione",
+           "accelera": "Accelera: vince l'energia oscura",
+           "crunch": "Big Crunch",
+           "grafico": "Grandezza dell'universo a(t)", "asse": "miliardi di anni dal Big Bang",
+           "vuoto": "Il futuro: le altre galassie spariscono oltre l'orizzonte",
+           "fine1": "{ol} % energia oscura · H₀ = {h0} km/s/Mpc",
+           "fine2": "l'espansione accelera da {tt} miliardi di anni",
+           "firma": "L'universo che accelera {v} · © 2026 Edoardo Battistel · dati: Pantheon+ (Scolnic+2022, Brout+2022)"},
+    "en": {"titolo": "The accelerating Universe", "nostro": "Our Universe (measured with 1550 supernovae)",
+           "confronto": "Matter only, with today's expansion rate", "anni": "billion years after the Big Bang",
+           "oggi": "TODAY", "fa": "{x} billion years ago", "fra": "{x} billion years from now",
+           "bigbang": "The Big Bang: hot dense gas, no galaxies yet",
+           "spiega": "Galaxies do not move through space: the space between them grows. Same expansion today, two different histories.",
+           "frena": "Braking: the gravity of matter slows the expansion",
+           "accelera": "Accelerating: dark energy takes over",
+           "crunch": "Big Crunch",
+           "grafico": "Size of the Universe a(t)", "asse": "billion years after the Big Bang",
+           "vuoto": "The future: other galaxies vanish beyond the horizon",
+           "fine1": "{ol}% dark energy · H0 = {h0} km/s/Mpc",
+           "fine2": "the expansion has been accelerating for {tt} billion years",
+           "firma": "L'universo che accelera {v} · © 2026 Edoardo Battistel · data: Pantheon+ (Scolnic+2022, Brout+2022)"},
+}
+
+
+def _sprite_galassie(n=6, lato=64, seme=5):
+    """Piccole immagini RGBA di galassie (spirali ed ellittiche) disegnate con numpy."""
+    rng = np.random.default_rng(seme)
+    y, x = np.mgrid[-1:1:lato * 1j, -1:1:lato * 1j]
+    out = []
+    for k in range(n):
+        ang = rng.uniform(0, np.pi)
+        inc = rng.uniform(0.35, 1.0)
+        xr = x * np.cos(ang) + y * np.sin(ang)
+        yr = (-x * np.sin(ang) + y * np.cos(ang)) / inc
+        r = np.hypot(xr, yr)
+        th = np.arctan2(yr, xr)
+        ellittica = k % 3 == 2
+        nucleo = np.exp(-(r / 0.12) ** 2)
+        if ellittica:
+            disco = np.exp(-(r / 0.45) ** 1.2)
+            col = np.array([1.0, 0.82, 0.62])
+        else:
+            bracci = 0.5 + 0.5 * np.cos(2 * (th - 2.6 * np.log(r + 0.05)))
+            disco = np.exp(-(r / 0.55) ** 1.5) * (0.35 + 0.65 * bracci ** 3)
+            col = np.array([0.72, 0.8, 1.0])
+        lum = np.clip(nucleo * 1.2 + disco, 0, 1)
+        rgba = np.zeros((lato, lato, 4))
+        rgba[..., :3] = col * (1 - nucleo[..., None]) + np.array([1, 0.95, 0.85]) * nucleo[..., None]
+        rgba[..., 3] = np.clip(lum * 1.3, 0, 1) * (r < 1.0)
+        out.append(rgba)
+    return out
+
+
+def video(ris, percorso, secondi=60, fps=30, lingua="it", avvisa=print, fermo=None, env=None, con_suono=True):
+    """Video MP4 «dal Big Bang al futuro»: a sinistra la finestra di galassie del nostro universo, al centro
+    quella di un universo di sola materia, a destra il grafico a(t); orologio, fasi e suono dell'espansione.
+    Serve ffmpeg (lanciato con l'ambiente esterno `env`, per l'eseguibile PyInstaller)."""
+    import subprocess
+    import tempfile
+    from matplotlib.figure import Figure
+    from matplotlib.backends.backend_agg import FigureCanvasAgg
+    T = TESTI_VIDEO.get(lingua, TESTI_VIDEO["it"])
+    ffmpeg = shutil.which("ffmpeg")
+    if not ffmpeg:
+        raise RuntimeError("ffmpeg non trovato: installalo con «sudo apt install ffmpeg»")
+    percorso = Path(percorso)
+    percorso.parent.mkdir(parents=True, exist_ok=True)
+    st = ris["storia"]
+    nostro, mat = st["nostro"], st["materia"]
+    oggi = nostro["oggi"]
+    t_max = oggi + 20.0
+    n = int(round(secondi * fps))
+    W, H, dpi = 1920, 1080, 100
+    fig = Figure(figsize=(W / dpi, H / dpi), dpi=dpi, facecolor=NERO)
+    FigureCanvasAgg(fig)
+    # finestre delle galassie
+    hq = 0.285 * W / H                         # cornici quadrate in pixel
+    ass = [fig.add_axes([0.03, 0.13, 0.285, hq]), fig.add_axes([0.335, 0.13, 0.285, hq])]
+    def _caso(i, j, k):                        # numero «casuale» fisso per ogni posto del reticolo (infinito)
+        v = np.sin(i * 12.9898 + j * 78.233 + k * 37.719) * 43758.5453
+        return v - np.floor(v)
+    sprite = _sprite_galassie(lato=96)
+    SCALE = (0.75, 0.9, 1.05, 1.2)
+    LP = int(0.285 * W) - 6                    # pixel del quadro di ogni finestra (incollato nel fotogramma)
+    lato = 0.42                                # lato di una galassia (unità della finestra, che è larga 5,5)
+    from PIL import Image as _Img
+    piccoli = {}                               # (tipo, scala) -> immagine alla misura fissa (le galassie non si espandono)
+    for ti in range(len(sprite)):
+        for si, sc in enumerate(SCALE):
+            q = max(6, int(round(lato * sc / 5.5 * LP)))
+            im = _Img.fromarray((sprite[ti] * 255).astype(np.uint8), "RGBA").resize((q, q), _Img.LANCZOS)
+            piccoli[ti, si] = np.asarray(im).astype(np.float32) / 255
+    immagini = []
+    for ax, s, nome, col in ((ass[0], nostro, T["nostro"], s_col := "#fbbf24"), (ass[1], mat, T["confronto"], "#60a5fa")):
+        ax.set_xlim(-2.75, 2.75)
+        ax.set_ylim(-2.75, 2.75)
+        ax.set_facecolor("#03050f")
+        ax.set_xticks([])
+        ax.set_yticks([])
+        for sp in ax.spines.values():
+            sp.set_color(col)
+            sp.set_linewidth(2.5)
+        ax.set_title(nome, color=col, fontsize=17, loc="left", pad=10)
+        yy, xx = np.mgrid[-1:1:LP * 1j, -1:1:LP * 1j]
+        immagini.append((ax, s, None, None, np.hypot(xx, yy)))
+    # grafico a(t)
+    ag = fig.add_axes([0.675, 0.19, 0.3, hq - 0.06], facecolor="#0b1226")
+    for sp in ag.spines.values():
+        sp.set_color("#475569")
+    ag.tick_params(colors="#cbd5e1", labelsize=12)
+    ag.set_xlim(0, t_max)
+    ag.set_ylim(0, 4)
+    ag.set_xlabel(T["asse"], color="#cbd5e1", fontsize=13)
+    ag.set_title(T["grafico"], color="#e2e8f0", fontsize=16, loc="left")
+    ag.axvline(oggi, color="#e2e8f0", ls=":", lw=1)
+    ag.text(oggi + 0.3, 3.75, T["oggi"].lower(), color="#e2e8f0", fontsize=12)
+    linee = {}
+    for chiave, col, lw in (("materia", "#60a5fa", 2.2), ("nostro", "#fbbf24", 3.2)):
+        s = st[chiave]
+        tt, aa = np.array(s["t"]), np.array(s["a"])
+        m = tt <= t_max
+        ag.plot(tt[m], np.minimum(aa[m], 4.2), color=col, lw=1, alpha=0.25)
+        linee[chiave] = (ag.plot([], [], color=col, lw=lw)[0], ag.plot([], [], "o", color=col, ms=9)[0], tt[m], aa[m])
+    cursore = ag.axvline(0, color="#fde68a", lw=1.2, alpha=0.8)
+    # testi
+    fig.text(0.03, 0.93, T["titolo"], color="#fde68a", fontsize=40, weight="bold", va="center")
+    orologio = fig.text(0.97, 0.935, "", color="#fde68a", fontsize=40, weight="bold", ha="right", va="center")
+    sotto = fig.text(0.97, 0.865, "", color="#cbd5e1", fontsize=18, ha="right", va="center")
+    fase = fig.text(0.03, 0.82, "", color="#93c5fd", fontsize=24, va="center")
+    fig.text(0.03, 0.745, T["spiega"], color="#94a3b8", fontsize=17, va="center")
+    fine1 = fig.text(0.5, 0.075, "", color="#fde68a", fontsize=24, ha="center", va="center", weight="bold")
+    fine2 = fig.text(0.5, 0.038, "", color="#cbd5e1", fontsize=16, ha="center", va="center")
+    fig.text(0.985, 0.006, T["firma"].format(v=VERSIONE), color="#64748b", fontsize=10, ha="right", va="bottom")
+    der, p, h = ris["derivate"], ris["piatto"], ris["h0"]
+    fmt = (lambda x: f"{x:.1f}".replace(".", ",")) if lingua == "it" else (lambda x: f"{x:.1f}")
+    # suono (stessa linea del tempo del video)
+    tmp = Path(tempfile.mkdtemp(prefix="eo_video_"))
+    wav = None
+    if con_suono:
+        info = suono_espansione(ris, tmp, durata=secondi, t_max=t_max)
+        wav = tmp / info["wav"]
+    muto = tmp / "muto.mp4"
+    cmd = [ffmpeg, "-y", "-loglevel", "error", "-f", "rawvideo", "-pix_fmt", "rgba", "-s", f"{W}x{H}", "-r", str(fps),
+           "-i", "-", "-c:v", "libx264", "-preset", "veryfast", "-crf", "20", "-pix_fmt", "yuv420p", str(muto)]
+    proc = subprocess.Popen(cmd, stdin=subprocess.PIPE, stderr=subprocess.PIPE, env=env)
+    t0 = time.time()
+    # dove incollare i quadri delle finestre (pixel del fotogramma) e la scritta «Big Crunch» già pronta
+    fig.canvas.draw()
+    posti = []
+    for ax in ass:
+        bb = ax.get_window_extent()
+        cx_, cy_ = (bb.x0 + bb.x1) / 2, H - (bb.y0 + bb.y1) / 2
+        posti.append((int(round(cy_ - LP / 2)), int(round(cx_ - LP / 2))))
+    from PIL import ImageDraw as _Draw, ImageFont as _Font
+    crunch_img = _Img.new("RGBA", (LP, LP), (0, 0, 0, 0))
+    try:
+        from matplotlib import font_manager as _fm
+        _f = _Font.truetype(_fm.findfont(_fm.FontProperties(weight="bold")), int(LP / 9))
+    except Exception:  # noqa: BLE001
+        _f = _Font.load_default()
+    _Draw.Draw(crunch_img).text((LP / 2, LP / 2), T["crunch"], fill=(255, 247, 237, 255), font=_f, anchor="mm")
+    crunch_arr = np.asarray(crunch_img).astype(np.float32) / 255
+    try:
+        for k in range(n):
+            if fermo is not None and fermo.is_set():
+                raise RuntimeError("video interrotto")
+            t = t_max * k / max(n - 1, 1)
+            quadri = []
+            for ax, s, _q, _t, rr in immagini:
+                crunch = s["richiude"] and t > s["fine"]
+                a = float(np.interp(t, s["t"], s["a"])) if t <= s["fine"] else (0.0 if s["richiude"] else s["a"][-1])
+                calore = 1.0 if crunch else max(0.0, 1 - a / 0.12)
+                img = np.zeros((LP, LP, 3), np.float32)
+                img[...] = (0.012, 0.02, 0.06)
+                if calore > 0:
+                    g = (np.exp(-(rr / (0.9 + 0.3 * calore)) ** 2) * calore)[..., None]
+                    img = img * (1 - g) + np.array([1.0, 0.75 + 0.2 * calore, 0.45 * calore + 0.2], np.float32) * g
+                vis = min(1.0, max(0.0, (t - 0.4) / 1.2))
+                if vis > 0:
+                    m_ = int(np.ceil((2.75 + 0.6) / max(a, 0.1)))
+                    gi, gj = np.meshgrid(np.arange(-m_, m_ + 1), np.arange(-m_, m_ + 1))
+                    gi, gj = gi.ravel().astype(float), gj.ravel().astype(float)
+                    px = gi + (_caso(gi, gj, 1) - 0.5) * 0.55
+                    py = gj + (_caso(gi, gj, 2) - 0.5) * 0.55
+                    tipo = (_caso(gi, gj, 3) * len(sprite)).astype(int)
+                    scala = (_caso(gi, gj, 4) * len(SCALE)).astype(int)
+                    cx = (px * a / 5.5 + 0.5) * LP
+                    cy = (0.5 - py * a / 5.5) * LP
+                    for i in np.nonzero((cx > -40) & (cx < LP + 40) & (cy > -40) & (cy < LP + 40))[0]:
+                        sp = piccoli[tipo[i], scala[i]]
+                        q = sp.shape[0]
+                        x0, y0 = int(cx[i] - q / 2), int(cy[i] - q / 2)
+                        xa, ya, xb, yb = max(x0, 0), max(y0, 0), min(x0 + q, LP), min(y0 + q, LP)
+                        if xa >= xb or ya >= yb:
+                            continue
+                        pz = sp[ya - y0:yb - y0, xa - x0:xb - x0]
+                        al = pz[..., 3:4] * vis
+                        img[ya:yb, xa:xb] = img[ya:yb, xa:xb] * (1 - al) + pz[..., :3] * al
+                if crunch:
+                    al = crunch_arr[..., 3:4]
+                    img = img * (1 - al) + crunch_arr[..., :3] * al
+                quadri.append(np.clip(img, 0, 1))
+            for chiave, (lin, pto, tt, aa) in linee.items():
+                m = tt <= t
+                lin.set_data(tt[m], np.minimum(aa[m], 4.2))
+                fin = st[chiave]["fine"]
+                if t <= fin and m.any():
+                    pto.set_data([t], [min(float(np.interp(t, tt, aa)), 4.2)])
+                else:
+                    pto.set_data([], [])
+            cursore.set_xdata([t, t])
+            orologio.set_text(f"{fmt(t)}")
+            if abs(t - oggi) < 0.35:
+                sotto.set_text(f"{T['anni']} · {T['oggi']}")
+            elif t < oggi:
+                sotto.set_text(f"{T['anni']} · " + T["fa"].format(x=fmt(oggi - t)))
+            else:
+                sotto.set_text(f"{T['anni']} · " + T["fra"].format(x=fmt(t - oggi)))
+            v = float(np.interp(t, nostro["t"], nostro["adot"]))
+            v2 = float(np.interp(t + 0.3, nostro["t"], nostro["adot"]))
+            if t < 0.5:
+                fase.set_text(T["bigbang"])
+                fase.set_color("#fde68a")
+            elif v2 < v:
+                fase.set_text(T["frena"])
+                fase.set_color("#93c5fd")
+            elif t < oggi + 8:
+                fase.set_text(T["accelera"])
+                fase.set_color("#fbbf24")
+            else:
+                fase.set_text(T["vuoto"])
+                fase.set_color("#fbbf24")
+            if t > oggi:
+                fine1.set_text(T["fine1"].format(ol=f"{100 * p['ol']:.0f}", h0=fmt(h["h0"])))
+                fine2.set_text(T["fine2"].format(tt=fmt(der["t_transizione_fa"])))
+            else:
+                fine1.set_text("")
+                fine2.set_text("")
+            fig.canvas.draw()
+            fot = np.asarray(fig.canvas.buffer_rgba()).copy()
+            for (r0, c0), q in zip(posti, quadri):
+                fot[r0:r0 + LP, c0:c0 + LP, :3] = (q * 255).astype(np.uint8)
+            proc.stdin.write(fot.tobytes())
+            if k % (fps * 5) == 0 and k:
+                resto = (time.time() - t0) / k * (n - k)
+                avvisa(f"video: {k}/{n} fotogrammi ({resto:.0f} s alla fine)")
+        proc.stdin.close()
+        if proc.wait() != 0:
+            raise RuntimeError("ffmpeg: " + proc.stderr.read().decode("utf-8", "replace")[-500:])
+    except BaseException:
+        try:
+            proc.kill()
+        except Exception:  # noqa: BLE001
+            pass
+        raise
+    if wav is not None:
+        r = subprocess.run([ffmpeg, "-y", "-loglevel", "error", "-i", str(muto), "-i", str(wav), "-c:v", "copy",
+                            "-c:a", "aac", "-b:a", "160k", "-shortest", str(percorso)], capture_output=True, env=env)
+        if r.returncode != 0:
+            raise RuntimeError("ffmpeg (audio): " + r.stderr.decode("utf-8", "replace")[-500:])
+    else:
+        shutil.move(str(muto), str(percorso))
+    shutil.rmtree(tmp, ignore_errors=True)
+    avvisa(f"video pronto: {percorso.name} ({percorso.stat().st_size / 1e6:.1f} MB, {time.time() - t0:.0f} s)")
+    return percorso
+
+
+# ======================================================================= sfondo animato (1.3)
+def esporta_sfondo(d, ris, cartella, sorgente_html, avvisa=print):
+    """Un unico file HTML (dati compresi) in modo «sfondo» per Lively Wallpaper (Windows) o Hidamari (Ubuntu)."""
+    cartella = Path(cartella)
+    cartella.mkdir(parents=True, exist_ok=True)
+    js, _ = esporta_pagina(d, ris, cartella, avvisa)
+    html = Path(sorgente_html).read_text(encoding="utf-8")
+    dati = js.read_text(encoding="utf-8")
+    segnaposto = '<script src="dati_universo.js"></script>'
+    if segnaposto not in html:
+        raise ValueError("pagina senza il riferimento a dati_universo.js")
+    html = html.replace(segnaposto, '<script>window.MODO_FORZATO = "sfondo";</script>\n<script>\n' + dati + "</script>")
+    p = cartella / "universo_sfondo.html"
+    p.write_text(html, encoding="utf-8")
+    js.unlink()
+    avvisa(f"sfondo animato: {p} ({p.stat().st_size // 1024} kB)")
+    return p

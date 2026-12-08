@@ -28,6 +28,12 @@ Rediscover the 2011 Nobel Prize result with real data: the most distant type Ia 
 - "Listen to the expansion": a 42 s WAV where the pitch follows the expansion speed (it falls while matter brakes, then rises when dark energy takes over).
 - An A2 poster in English (4680 × 3300 px), a PDF with all plots, a CSV of the supernovae and a JSON of the results.
 
+**Video and animated wallpaper** (new in 1.3)
+- "Crea il video (MP4)": 60 seconds in 1920 × 1080, from the Big Bang to 20 billion years in the future: our Universe next to a matter-only one, the a(t) chart, a clock, the braking/accelerating phases and the sound of the expansion; Italian or English.
+- "Sfondo animato…": a single self-contained HTML file that alternates the journey and the expanding Universe without panels, for Hidamari (Ubuntu) or Lively Wallpaper (Windows).
+
+![A frame of the video](docs/img/video_frame.png)
+
 ![Poster](docs/img/poster.png)
 
 ## Tested on real data
@@ -53,11 +59,13 @@ Other results: free Ωm = 0.29 ± 0.05, ΩΛ = 0.61 ± 0.08; the best universe w
 ## Quick start (Ubuntu)
 
 ```
-sudo apt install python3-tk python3-numpy python3-matplotlib python3-pil
+sudo apt install python3-tk python3-numpy python3-matplotlib python3-pil ffmpeg
 python3 energia_oscura.py              # control window
 python3 energia_oscura.py --viaggio    # only the 3D journey (Chromium/Chrome in app mode, or Firefox)
 python3 energia_oscura.py --gonfia     # the expanding Universe
 python3 energia_oscura.py --poster     # poster + PDF + CSV + JSON
+python3 energia_oscura.py --video      # 60 s MP4 video with sound (add --lingua en for English; needs ffmpeg)
+python3 energia_oscura.py --sfondo     # single HTML page for an animated desktop wallpaper
 python3 energia_oscura.py --autotest   # self-test (calculations and window)
 bash crea_eseguibile_ubuntu.sh         # self-test, PyInstaller build, menu and desktop launcher
 ```
@@ -74,4 +82,8 @@ Files: `energia_oscura.py` (window, command line, self-test), `motore_eo.py` (ca
 - Images in the supernova cards: DESI Legacy Imaging Surveys DR10 (Dey et al. 2019); DSS2 via NASA SkyView
 
 ## Version
-1.2 (2026-12-08). Status: stable, tested on Ubuntu (self-test 10/10, 1828 window checks at 100/150/200 % text size).
+1.3 (2026-12-08). Status: stable, tested on Ubuntu (self-test 12/12, 2101 window checks at 100/150/200 % text size).
+
+- 1.3: MP4 video with sound, animated wallpaper.
+- 1.2: the page adapts to small or zoomed windows (no overlapping panels).
+- 1.1: "show panels" button, cached results (instant start after the first run).
