@@ -406,7 +406,8 @@ function spiegaGonfia() {
   $("spiega").innerHTML = `<h2>L'universo che si gonfia</h2>
   <p>Le galassie non si muovono nello spazio: è lo <b>spazio tra loro che cresce</b>. La curva a destra è la «grandezza» dell'universo, a(t): 1 oggi.</p>
   <p>All'inizio la gravità della materia <b>frena</b> l'espansione. Da circa <span class="num">${virgola(P.t_t_fa, 1)}</span> miliardi di anni fa l'energia oscura ha preso il sopravvento e l'espansione <b>accelera</b>: il futuro è un universo sempre più vuoto e freddo.</p>
-  <p>Confrontalo con gli universi «sbagliati», con la stessa velocità di espansione di oggi: con <b>solo materia</b> avrebbe appena <span class="num">${virgola(storie().materia.oggi, 1)}</span> miliardi di anni, meno delle stelle più vecchie degli ammassi globulari; con <b>molta materia</b> un giorno si fermerebbe e ricadrebbe su sé stesso (Big Crunch).</p>
+  <p>Confrontalo con gli universi «sbagliati», con la stessa velocità di espansione di oggi: con <b>solo materia</b> avrebbe appena <span class="num">${virgola(storie().materia.oggi, 1)}</span> miliardi di anni, meno delle stelle più vecchie degli ammassi globulari; con <b>molta materia</b> un giorno si fermerebbe e ricadrebbe su sé stesso (Big Crunch).</p>${C_CAMBIA ? `
+  <p><b>Energia oscura che cambia</b> (tratteggio viola): fondo cosmico, BAO di DESI e supernove insieme preferiscono di poco (${virgola(D.cambia.sigma, 1)} σ) un'energia oscura che si indebolisce. Se continuasse così, l'accelerazione finirebbe ${D.cambia.fine_acc ? `fra circa <span class="num">${virgola(D.cambia.fine_acc, 0)}</span> miliardi di anni` : "nel futuro"}: due futuri molto diversi a partire dallo stesso passato.</p>` : ""}
   <p class="piccolo">Età con H₀ = ${virgola(P.h0, 1)} (supernove + Cefeidi): ${virgola(P.eta, 1)} miliardi di anni; con H₀ = ${virgola(P.h0_planck, 1)} (Planck): ${virgola(P.eta_h0_planck, 1)}. La differenza fra i due H₀ è la «tensione di Hubble»: le due misure vengono da metodi diversi (vicino contro universo giovane) e non si è ancora capito perché non coincidano.</p>
   <p class="piccolo">Spazio = pausa, 1 = il viaggio tra le supernove, H = nasconde i riquadri.</p>`;
 }
@@ -414,6 +415,10 @@ function spiegaGonfia() {
 // ------------------------------------------------------------------ l'universo che si gonfia (2D)
 const G = { t: 0, play: true, vel: 1, confronto: "materia", h0: "sn", ultimo: 0 };
 const NOMI_CONFRONTO = { materia: "Solo materia", chiuso: "Molta materia: si richiude", vuoto: "Universo vuoto", nessuno: "Nessun confronto" };
+const C_CAMBIA = !!(D.storie && D.storie.cambia);
+if (C_CAMBIA) { delete NOMI_CONFRONTO.nessuno; NOMI_CONFRONTO.cambia = "Energia oscura che cambia"; NOMI_CONFRONTO.nessuno = "Nessun confronto"; }
+const CHIAVI_GRAFICO = C_CAMBIA ? ["vuoto", "chiuso", "materia", "cambia", "nostro"] : ["vuoto", "chiuso", "materia", "nostro"];
+const CHIAVI_LEGENDA = C_CAMBIA ? ["nostro", "cambia", "materia", "chiuso", "vuoto"] : ["nostro", "materia", "chiuso", "vuoto"];
 for (const [k, n] of Object.entries(NOMI_CONFRONTO)) { const o = document.createElement("option"); o.value = k; o.textContent = "confronto: " + n.toLowerCase(); $("confronto").appendChild(o); }
 for (const [k, n] of [["sn", `H₀ = ${virgola(P.h0, 1)} (supernove)`], ["planck", `H₀ = ${virgola(P.h0_planck, 1)} (Planck)`]]) { const o = document.createElement("option"); o.value = k; o.textContent = n; $("scelta_h0").appendChild(o); }
 function storie() { return G.h0 === "planck" ? D.storie_planck : D.storie; }
@@ -506,29 +511,30 @@ function disegnaGrafico(g, x0, y0, W, H, t, legH = 120) {
   const oggi = st.nostro.oggi;
   g.strokeStyle = "rgba(226,232,240,0.5)"; g.setLineDash([4, 4]); g.beginPath(); g.moveTo(X(oggi), y0); g.lineTo(X(oggi), y0 + H); g.stroke(); g.setLineDash([]);
   g.font = "14px Ubuntu, sans-serif"; g.fillStyle = "#e2e8f0"; g.textAlign = "center"; g.fillText("oggi", X(oggi), y0 + 14);
-  for (const k of ["vuoto", "chiuso", "materia", "nostro"]) {
+  for (const k of CHIAVI_GRAFICO) {
     const s = st[k], attivo = k === "nostro" || k === G.confronto;
     g.strokeStyle = s.colore; g.globalAlpha = attivo ? 1 : 0.28; g.lineWidth = k === "nostro" ? 4 : 2.5;
+    if (k === "cambia") g.setLineDash([9, 6]);
     g.beginPath(); let primo = true;
     for (let i = 0; i < s.t.length; i += 2) { const tt = s.t[i]; if (tt > tmax || s.a[i] > amax) break; const x = X(tt), y = Y(s.a[i]); primo ? g.moveTo(x, y) : g.lineTo(x, y); primo = false; }
-    g.stroke();
+    g.stroke(); g.setLineDash([]);
     if (attivo && t <= Math.min(tmax, s.fine + 0.01)) { g.fillStyle = s.colore; g.beginPath(); g.arc(X(t), Y(aDi(s, t)), 7, 0, 7); g.fill(); }
     g.globalAlpha = 1;
   }
   g.strokeStyle = "rgba(253,230,138,0.8)"; g.lineWidth = 1.5; g.beginPath(); g.moveTo(X(t), y0); g.lineTo(X(t), y0 + H); g.stroke();
   // legenda
-  const rigaL = Math.min(23, legH / 5);
+  const rigaL = Math.min(23, legH / (CHIAVI_LEGENDA.length + 1));
   if (rigaL < 10) return;                       // niente spazio: la legenda si salta
   let ly = y0 + H + 50 + rigaL;
   // legenda: il carattere si rimpicciolisce finché le righe ci stanno nella larghezza
-  const righe = ["nostro", "materia", "chiuso", "vuoto"].map(k => `${st[k].nome}: ${virgola(st[k].oggi, 1)} miliardi di anni`);
+  const righe = CHIAVI_LEGENDA.map(k => `${st[k].nome}: ${virgola(st[k].oggi, 1)} miliardi di anni`);
   g.font = "15px Ubuntu, sans-serif";
   const lmax = Math.max(...righe.map(r => g.measureText(r).width)), spazioL = W + 20 - 30 + 60;
   const fl = Math.max(9, Math.min(15, 15 * spazioL / lmax, rigaL * 0.72));
   g.font = `${Math.min(14, fl)}px Ubuntu, sans-serif`; g.fillStyle = "#94a3b8"; g.textAlign = "left"; g.fillText("età oggi, con la stessa espansione di oggi:", x0 - 60, ly - 4); ly += rigaL;
-  for (const [i, k] of ["nostro", "materia", "chiuso", "vuoto"].entries()) {
+  for (const [i, k] of CHIAVI_LEGENDA.entries()) {
     const s = st[k]; g.globalAlpha = (k === "nostro" || k === G.confronto) ? 1 : 0.45;
-    g.fillStyle = s.colore; g.fillRect(x0 - 60, ly - 10, 22, 5);
+    g.fillStyle = s.colore; if (k === "cambia") { g.fillRect(x0 - 60, ly - 10, 9, 5); g.fillRect(x0 - 47, ly - 10, 9, 5); } else g.fillRect(x0 - 60, ly - 10, 22, 5);
     g.fillStyle = "#e5e7eb"; g.font = `${fl}px Ubuntu, sans-serif`; g.textAlign = "left";
     g.fillText(righe[i], x0 - 30, ly - 3);
     ly += rigaL; g.globalAlpha = 1;

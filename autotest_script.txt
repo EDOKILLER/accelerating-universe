@@ -1,4 +1,4 @@
-=== AUTOTEST L'universo che accelera 1.3 – 08/12/2026 14:36:49
+=== AUTOTEST L'universo che accelera 1.4 – 08/12/2026 15:18:20
 Python 3.14.4, numpy 2.3.5, matplotlib 3.10.7+dfsg1
 --- 1. Calcoli di cosmologia (senza dati)
   OK   distanza universo di sola materia
@@ -8,19 +8,53 @@ Python 3.14.4, numpy 2.3.5, matplotlib 3.10.7+dfsg1
   OK   a(t) di sola materia: oggi a 2/3 dell'età di Hubble  – 9.31 Gyr
   OK   universo con molta materia si richiude  – fine a 46.5 Gyr (esatto 46.5)
   OK   redshift di transizione (Ω_m 0,3)
+  OK   w0 = −1, wa = 0 è la costante cosmologica
+  OK   fondo cosmico di Planck: R e l_A  – R = 1.7503, l_A = 301.47
+  OK   a(t) con w0–wa uguale a Λ per w = −1
+  OK   Δχ² → sigma come DESI (10,7 → 2,8σ)
 --- 2. Finestra e dati veri
    · carico i dati da /home/edo/Scrivania/Astronomia/Energia_oscura…
+   · scaricato lcparam_full.txt (0.0 MB)
+   · scaricato mag_covmat.txt (0.0 MB)
+   · scaricato DES-Dovekie_HD.csv (0.1 MB)
+   · scaricato covtot_inv_000.npz (6.2 MB)
    · leggo Pantheon+…
    · leggo la matrice di covarianza (1701 × 1701)…
-   · dati pronti: 1701 curve di luce di 1543 supernove, z 0.0012–2.26, 77 con le Cefeidi, DESI BAO
-   · 1/6 universo piatto con energia oscura (ΛCDM)…
-   · 2/6 costante di Hubble con le Cefeidi…
-   · 3/6 Ω_m e Ω_Λ liberi (griglia)…
-   · 4/6 BAO di DESI…
-   · 5/6 energia oscura con w libero…
-   · 6/6 età dell'universo e storia dell'espansione…
-   · calcoli finiti in 64 s
-   · pronto: 1701 curve di luce di 1543 supernove, z 0.0012–2.26, 77 con le Cefeidi, DESI BAO
+   · dati pronti: 1701 curve di luce di 1543 supernove, z 0.0012–2.26, 77 con le Cefeidi, DESI BAO, Union3 (22), DES-Dovekie (1820)
+   · 1/8 universo piatto con energia oscura (ΛCDM)…
+   · 2/8 costante di Hubble con le Cefeidi…
+   · 3/8 Ω_m e Ω_Λ liberi (griglia)…
+   · 4/8 BAO di DESI…
+   · 5/8 energia oscura con w libero…
+   · 6/8 confronto con Union3 (22 punti)…
+   · 6/8 confronto con DES-Dovekie (1820 punti)…
+   · 7/8 energia oscura che cambia: fondo cosmico + DESI…
+   · w0–wa cmb: riga 1/33
+   · w0–wa cmb: riga 9/33
+   · w0–wa cmb: riga 17/33
+   · w0–wa cmb: riga 25/33
+   · w0–wa cmb: riga 33/33
+   · 7/8 energia oscura che cambia: fondo cosmico + DESI + Pantheon+…
+   · w0–wa Pantheon+: riga 1/33
+   · w0–wa Pantheon+: riga 9/33
+   · w0–wa Pantheon+: riga 17/33
+   · w0–wa Pantheon+: riga 25/33
+   · w0–wa Pantheon+: riga 33/33
+   · 7/8 energia oscura che cambia: fondo cosmico + DESI + Union3…
+   · w0–wa Union3: riga 1/33
+   · w0–wa Union3: riga 9/33
+   · w0–wa Union3: riga 17/33
+   · w0–wa Union3: riga 25/33
+   · w0–wa Union3: riga 33/33
+   · 7/8 energia oscura che cambia: fondo cosmico + DESI + DES-Dovekie…
+   · w0–wa DES-Dovekie: riga 1/33
+   · w0–wa DES-Dovekie: riga 9/33
+   · w0–wa DES-Dovekie: riga 17/33
+   · w0–wa DES-Dovekie: riga 25/33
+   · w0–wa DES-Dovekie: riga 33/33
+   · 8/8 età dell'universo e storia dell'espansione…
+   · calcoli finiti in 268 s
+   · pronto: 1701 curve di luce di 1543 supernove, z 0.0012–2.26, 77 con le Cefeidi, DESI BAO, Union3 (22), DES-Dovekie (1820)
   OK   distanza universo di sola materia
   OK   distanza universo vuoto
   OK   età universo di sola materia  – 9.312 Gyr
@@ -28,12 +62,22 @@ Python 3.14.4, numpy 2.3.5, matplotlib 3.10.7+dfsg1
   OK   a(t) di sola materia: oggi a 2/3 dell'età di Hubble  – 9.31 Gyr
   OK   universo con molta materia si richiude  – fine a 46.5 Gyr (esatto 46.5)
   OK   redshift di transizione (Ω_m 0,3)
+  OK   w0 = −1, wa = 0 è la costante cosmologica
+  OK   fondo cosmico di Planck: R e l_A  – R = 1.7503, l_A = 301.47
+  OK   a(t) con w0–wa uguale a Λ per w = −1
+  OK   Δχ² → sigma come DESI (10,7 → 2,8σ)
   OK   Ω_m universo piatto come Brout 2022  – 0.332 ± 0.018
   OK   H0 con le Cefeidi come Brout 2022  – 73.52 ± 1.02
   OK   w come Brout 2022  – -0.91 ± 0.15
   OK   universo senza energia oscura escluso (> 5 σ)  – Δχ² = 49
   OK   accelerazione oggi  – q0 = -0.50
   OK   DESI DR2 Ω_m piatto (pubblicato 0,2975 ± 0,0086)  – 0.298 ± 0.008
+  OK   Union3: Ω_m piatto (pubblicato 0,356)  – 0.356 ± 0.027
+  OK   DES-Dovekie: Ω_m piatto (pubblicato 0,330)  – 0.331 ± 0.015
+  OK   w0–wa CMB + DESI come la letteratura  – w0 -0.42 (pubbl. -0.42), wa -1.76 (pubbl. -1.75)
+  OK   w0–wa CMB + DESI + Pantheon+ come la letteratura  – w0 -0.85 (pubbl. -0.84), wa -0.54 (pubbl. -0.62)
+  OK   w0–wa CMB + DESI + Union3 come la letteratura  – w0 -0.68 (pubbl. -0.67), wa -1.03 (pubbl. -1.09)
+  OK   w0–wa CMB + DESI + DES-Dovekie come la letteratura  – w0 -0.82 (pubbl. -0.80), wa -0.67 (pubbl. -0.72)
 Supernove usate: 1590 curve di luce con z > 0,01 (covarianza completa STAT+SYS)
 Universo piatto: Ω_m = 0,332 ± 0,018, Ω_Λ = 0,668  (Brout 2022: 0,334 ± 0,018)
 Senza energia oscura il miglior universo (Ω_m = 0,00) va peggio: Δχ² = 49 (~7 σ); solo materia Δχ² = 698
@@ -43,23 +87,30 @@ Energia oscura con w libero: w = -0,91 ± 0,15 (Brout 2022: −0,90 ± 0,14; cos
 Parametro di decelerazione oggi q₀ = -0,50 (negativo = accelera); l'accelerazione è cominciata a z = 0,59, 5,3 miliardi di anni fa
 Età dell'universo: 12,46 miliardi di anni con H₀ = 73,5; 13,59 con H₀ di Planck; Planck da solo 13,80
 BAO di DESI DR2 (universo piatto): Ω_m = 0,298 ± 0,008; supernove + DESI: curvatura Ω_K = 0,05
+Union3 (22 punti): Ω_m = 0,356 ± 0,027 nell'universo piatto (pubblicato 0,356 ± 0,027); w = -0,77 ± 0,17
+DES-Dovekie (1820 punti): Ω_m = 0,331 ± 0,015 nell'universo piatto (pubblicato 0,330 ± 0,015); w = -0,84 ± 0,14
+Energia oscura che cambia (fondo cosmico + DESI): w0 = -0,42 ± 0,23, wa = -1,76 ± 0,67; lontano dalla costante cosmologica 2,3 σ (pubblicato w0 -0,42, wa -1,75)
+Energia oscura che cambia (fondo cosmico + DESI + Pantheon+): w0 = -0,85 ± 0,06, wa = -0,54 ± 0,22; lontano dalla costante cosmologica 2,2 σ (pubblicato w0 -0,84, wa -0,62)
+Energia oscura che cambia (fondo cosmico + DESI + Union3): w0 = -0,68 ± 0,09, wa = -1,03 ± 0,32; lontano dalla costante cosmologica 3,2 σ (pubblicato w0 -0,67, wa -1,09)
+Energia oscura che cambia (fondo cosmico + DESI + DES-Dovekie): w0 = -0,82 ± 0,06, wa = -0,67 ± 0,24; lontano dalla costante cosmologica 2,7 σ (pubblicato w0 -0,80, wa -0,72)
+Se l'energia oscura continuasse a cambiare così, l'accelerazione finirebbe fra circa 11 miliardi di anni; con la costante cosmologica invece accelera per sempre
    · MCMC con 3000 passi…
-   · MCMC: 1000/3000 passi, accettati 36 % (10 s alla fine)
-   · MCMC: 2000/3000 passi, accettati 38 % (5 s alla fine)
+   · MCMC: 1000/3000 passi, accettati 36 % (7 s alla fine)
+   · MCMC: 2000/3000 passi, accettati 38 % (4 s alla fine)
    · MCMC finito: 3000 passi, Ω_m = 0.297 ± 0.053, Ω_Λ = 0.611 ± 0.079
    · preparo il suono dell'espansione…
    · suono pronto: 42 s dal Big Bang a 42 miliardi di anni
    · salvo poster, PDF, CSV e JSON…
-   · salvati 9 file in 2026-12-08_1438
-   · pagina: 1543 supernove, 336 kB di dati
+   · salvati 10 file in 2026-12-08_1523
+   · pagina: 1543 supernove, 380 kB di dati
    · pagina pronta: 1543 supernove in universo.html
    · creo il video (4 s, 40 fotogrammi): ci vuole qualche minuto…
-   · video pronto: accelerating_universe.mp4 (0.6 MB, 5 s)
+   · video pronto: accelerating_universe.mp4 (0.6 MB, 4 s)
    · video pronto: accelerating_universe.mp4 (0.6 MB)
-   · pagina: 1543 supernove, 336 kB di dati
-   · sfondo animato: /tmp/eo_autotest_j9x1c7a7/sfondo/universo_sfondo.html (388 kB)
+   · pagina: 1543 supernove, 380 kB di dati
+   · sfondo animato: /tmp/eo_autotest_w1w8oykj/sfondo/universo_sfondo.html (433 kB)
    · sfondo animato pronto: universo_sfondo.html
-/home/edo/Claude/Astropy/programma_energia_oscura/versione_1.3/finestra_comune.py:1279: UserWarning: Attempt to set non-positive xlim on a log-scaled axis will be ignored.
+/home/edo/Claude/Astropy/programma_energia_oscura/versione_1.4/finestra_comune.py:1279: UserWarning: Attempt to set non-positive xlim on a log-scaled axis will be ignored.
   self.figura.clf()
 /usr/lib/python3.14/tkinter/__init__.py:879: UserWarning: constrained_layout not applied because axes sizes collapsed to zero.  Try making figure larger or Axes decorations smaller.
   func(*args, **kw)
@@ -67,18 +118,19 @@ BAO di DESI DR2 (universo piatto): Ω_m = 0,298 ± 0,008; supernove + DESI: curv
   scala 100 %: finestra 2704×1456 pixel, riga 49 px, dpi grafici 250
   scala 150 %: finestra 2704×1456 pixel, riga 73 px, dpi grafici 372
   scala 200 %: finestra 2704×1456 pixel, riga 96 px, dpi grafici 490
-  2101 controlli della finestra, 0 problemi
+  2423 controlli della finestra, 0 problemi
 --- RIASSUNTO
-  OK   cosmologia di prova  – 7/7
-  OK   dati caricati  – 1701 curve di luce di 1543 supernove, z 0.0012–2.26, 77 con le Cefeidi, DESI BAO
-  OK   calcoli sui dati veri come la letteratura  – 13/13
+  OK   cosmologia di prova  – 11/11
+  OK   dati caricati  – 1701 curve di luce di 1543 supernove, z 0.0012–2.26, 77 con le Cefeidi, DESI BAO, Union3 (22), DES-Dovekie (1820)
+  OK   Union3 e DES-Dovekie (1.4)  – cmb, Pantheon+, Union3, DES-Dovekie
+  OK   calcoli sui dati veri come la letteratura  – 23/23
   OK   tutti i grafici disegnati
   OK   MCMC (3000 passi)  – Ω_m 0.30, Ω_Λ 0.61, accettati 38 %
   OK   suono dell'espansione  – 3617 kB
-  OK   poster, PDF, CSV, JSON  – poster 1116 kB
-  OK   pagina WebGL  – 336 kB
+  OK   poster, PDF, CSV, JSON  – poster 1176 kB
+  OK   pagina WebGL  – 380 kB
   OK   video MP4 (prova di 4 s, inglese)  – 597 kB
-  OK   sfondo animato (file unico)  – 388 kB
-  OK   finestra  – 2101 controlli, 0 problemi
+  OK   sfondo animato (file unico)  – 433 kB
+  OK   finestra  – 2423 controlli, 0 problemi
   OK   nessun errore nella finestra
-12/12 – AUTOTEST SUPERATO
+13/13 – AUTOTEST SUPERATO
