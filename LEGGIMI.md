@@ -1,4 +1,6 @@
-# L'universo che accelera 1.0
+# L'universo che accelera 1.1
+
+**Novità della 1.1:** nella pagina, quando i riquadri sono nascosti, in basso a destra c'è il pulsante «Mostra i riquadri (H)» (nella 1.0 si poteva solo premere H); legenda del grafico a(t) tutta dentro il suo riquadro; i risultati dei calcoli restano in `cache/risultati.pkl` e dal secondo avvio il programma è pronto subito (si ricalcola da solo se cambiano i file o la versione).
 
 Le supernove di tipo Ia del catalogo Pantheon+ e l'energia oscura: rifare con dati veri la scoperta del Nobel 2011, vederla e ascoltarla.
 © 2026 Edoardo Battistel · licenza BSD-3

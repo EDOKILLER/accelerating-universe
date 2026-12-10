@@ -1,4 +1,4 @@
-=== AUTOTEST L'universo che accelera 1.0 – 08/12/2026 12:33:14
+=== AUTOTEST L'universo che accelera 1.1 – 08/12/2026 12:51:13
 Python 3.14.4, numpy 2.3.5, matplotlib 3.10.7+dfsg1
 --- 1. Calcoli di cosmologia (senza dati)
   OK   distanza universo di sola materia
@@ -19,7 +19,7 @@ Python 3.14.4, numpy 2.3.5, matplotlib 3.10.7+dfsg1
    · 4/6 BAO di DESI…
    · 5/6 energia oscura con w libero…
    · 6/6 età dell'universo e storia dell'espansione…
-   · calcoli finiti in 60 s
+   · calcoli finiti in 59 s
    · pronto: 1701 curve di luce di 1543 supernove, z 0.0012–2.26, 77 con le Cefeidi, DESI BAO
   OK   distanza universo di sola materia
   OK   distanza universo vuoto
@@ -44,13 +44,13 @@ Parametro di decelerazione oggi q₀ = -0,50 (negativo = accelera); l'accelerazi
 Età dell'universo: 12,46 miliardi di anni con H₀ = 73,5; 13,59 con H₀ di Planck; Planck da solo 13,80
 BAO di DESI DR2 (universo piatto): Ω_m = 0,298 ± 0,008; supernove + DESI: curvatura Ω_K = 0,05
    · MCMC con 3000 passi…
-   · MCMC: 1000/3000 passi, accettati 36 % (11 s alla fine)
+   · MCMC: 1000/3000 passi, accettati 36 % (10 s alla fine)
    · MCMC: 2000/3000 passi, accettati 38 % (5 s alla fine)
    · MCMC finito: 3000 passi, Ω_m = 0.297 ± 0.053, Ω_Λ = 0.611 ± 0.079
    · preparo il suono dell'espansione…
    · suono pronto: 42 s dal Big Bang a 42 miliardi di anni
    · salvo poster, PDF, CSV e JSON…
-   · salvati 9 file in 2026-12-08_1234
+   · salvati 9 file in 2026-12-08_1252
    · pagina: 1543 supernove, 336 kB di dati
    · pagina pronta: 1543 supernove in universo.html
 matplotlib/axis.py:1233: UserWarning: Attempt to set non-positive xlim on a log-scaled axis will be ignored.

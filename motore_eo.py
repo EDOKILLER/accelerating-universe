@@ -1,6 +1,6 @@
 # -*- coding: utf-8 -*-
 """
-L'universo che accelera 1.0 – motore dei calcoli (senza finestra)
+L'universo che accelera 1.1 – motore dei calcoli (senza finestra)
 © 2026 Edoardo Battistel · licenza BSD-3
 
 Dati: Pantheon+ (Scolnic et al. 2022, Brout et al. 2022) con la matrice di covarianza STAT+SYS;
@@ -18,11 +18,11 @@ from pathlib import Path
 
 import numpy as np
 
-VERSIONE = "1.0"
+VERSIONE = "1.1"
 FIRMA = "© 2026 Edoardo Battistel"
 DATI = Path.home() / "Scrivania" / "Astronomia" / "Energia_oscura"
 RISULTATI = DATI / "Risultati"
-UA = "Astropy-EnergiaOscura/1.0 (programma personale)"
+UA = "Astropy-EnergiaOscura/1.1 (programma personale)"
 C_KMS = 299792.458
 GYR = 977.792          # 1/(km/s/Mpc) in miliardi di anni
 REPO = "https://raw.githubusercontent.com/PantheonPlusSH0ES/DataRelease/main/Pantheon%2B_Data/4_DISTANCES_AND_COVAR/"
@@ -435,6 +435,40 @@ def calcola_tutto(d, avvisa=print, griglia=61):
     ris["sn_offset"] = sn.offset(om, ol)
     ris["secondi"] = time.time() - t0
     avvisa(f"calcoli finiti in {ris['secondi']:.0f} s")
+    return ris
+
+
+def _impronta(d):
+    """Versione del programma + misura e data dei file usati: se cambia qualcosa si ricalcola."""
+    parti = [VERSIONE]
+    for p in [d.cartella / "pantheon_plus" / FILE_DAT, d.cartella / "pantheon_plus" / FILE_COV] + \
+             [d.cartella / "confronti" / "desi_dr2" / n for n in DESI_FILE]:
+        parti.append(f"{p.name}:{p.stat().st_size}:{int(p.stat().st_mtime)}" if p.exists() else f"{p.name}:-")
+    return "|".join(parti)
+
+
+def calcola_con_cache(d, avvisa=print):
+    """Come calcola_tutto, ma tiene i risultati in cartella/cache/risultati.pkl (sul PC il calcolo dura ~60 s)."""
+    import pickle
+    p = Path(d.cartella) / "cache" / "risultati.pkl"
+    chiave = _impronta(d)
+    try:
+        with open(p, "rb") as f:
+            salvato = pickle.load(f)
+        if salvato.get("impronta") == chiave:
+            avvisa("risultati presi dalla cache (calcolati il " + salvato.get("quando", "?") + ")")
+            return salvato["ris"]
+    except Exception:  # noqa: BLE001
+        pass
+    ris = calcola_tutto(d, avvisa)
+    try:
+        p.parent.mkdir(parents=True, exist_ok=True)
+        tmp = p.with_suffix(".tmp")
+        with open(tmp, "wb") as f:
+            pickle.dump({"impronta": chiave, "quando": time.strftime("%d/%m/%Y %H:%M"), "ris": ris}, f)
+        tmp.replace(p)
+    except Exception as e:  # noqa: BLE001
+        avvisa(f"cache non salvata: {e}")
     return ris
 
 

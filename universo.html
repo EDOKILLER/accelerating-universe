@@ -44,6 +44,11 @@
   .nascosto { display: none !important; }
   body.quieto .pannello, body.quieto #firma { display: none !important; }
   body.quieto #sopra { cursor: none; }
+  #mostra_riquadri { position: absolute; z-index: 6; right: 16px; bottom: 16px; display: none; opacity: 0.45; }
+  #mostra_riquadri:hover { opacity: 1; }
+  body.quieto #mostra_riquadri { display: block; }
+  body.salvaschermo #mostra_riquadri { display: none !important; }
+  body.quieto:not(.salvaschermo) #sopra { cursor: grab; }
 </style>
 </head>
 <body>
@@ -79,6 +84,7 @@
   </span>
   <button id="b_nascondi" title="Tasto H">Nascondi i riquadri</button>
 </div>
+<button id="mostra_riquadri" title="Tasto H">Mostra i riquadri (H)</button>
 <div id="suggerimento"></div>
 <div id="firma"></div>
 <div id="avviso"></div>
@@ -95,7 +101,7 @@ if (typeof DATI_UNIVERSO === "undefined") {
 const D = DATI_UNIVERSO, P = D.par;
 const QS = new URLSearchParams(location.search);
 const QUIETO = QS.get("modo") === "salvaschermo";
-if (QUIETO) document.body.classList.add("quieto");
+if (QUIETO) document.body.classList.add("quieto", "salvaschermo");
 const $ = id => document.getElementById(id);
 const virgola = (x, c = 1) => x.toFixed(c).replace(".", ",");
 const migliaia = x => Math.round(x).toLocaleString("it-IT");
@@ -391,7 +397,7 @@ function spiegaGonfia() {
   $("spiega").innerHTML = `<h2>L'universo che si gonfia</h2>
   <p>Le galassie non si muovono nello spazio: è lo <b>spazio tra loro che cresce</b>. La curva a destra è la «grandezza» dell'universo, a(t): 1 oggi.</p>
   <p>All'inizio la gravità della materia <b>frena</b> l'espansione. Da circa <span class="num">${virgola(P.t_t_fa, 1)}</span> miliardi di anni fa l'energia oscura ha preso il sopravvento e l'espansione <b>accelera</b>: il futuro è un universo sempre più vuoto e freddo.</p>
-  <p>Confrontalo con gli universi «sbagliati», con la stessa velocità di espansione di oggi: con <b>solo materia</b> avrebbe appena <span class="num">${virgola(D.storie.materia.oggi, 1)}</span> miliardi di anni, meno delle stelle più vecchie degli ammassi globulari; con <b>molta materia</b> un giorno si fermerebbe e ricadrebbe su sé stesso (Big Crunch).</p>
+  <p>Confrontalo con gli universi «sbagliati», con la stessa velocità di espansione di oggi: con <b>solo materia</b> avrebbe appena <span class="num">${virgola(storie().materia.oggi, 1)}</span> miliardi di anni, meno delle stelle più vecchie degli ammassi globulari; con <b>molta materia</b> un giorno si fermerebbe e ricadrebbe su sé stesso (Big Crunch).</p>
   <p class="piccolo">Età con H₀ = ${virgola(P.h0, 1)} (supernove + Cefeidi): ${virgola(P.eta, 1)} miliardi di anni; con H₀ = ${virgola(P.h0_planck, 1)} (Planck): ${virgola(P.eta_h0_planck, 1)}. La differenza fra i due H₀ è la «tensione di Hubble»: le due misure vengono da metodi diversi (vicino contro universo giovane) e non si è ancora capito perché non coincidano.</p>
   <p class="piccolo">Spazio = pausa, 1 = il viaggio tra le supernove, H = nasconde i riquadri.</p>`;
 }
@@ -480,7 +486,7 @@ function disegnaFinestra(g, x0, y0, L, s, t, titolo, colore) {
 function disegnaGrafico(g, x0, y0, W, H, t) {
   const st = storie(), tmax = T_FINE(), amax = 4;
   const X = tt => x0 + tt / tmax * W, Y = a => y0 + H - Math.min(a, amax) / amax * H;
-  g.fillStyle = "rgba(8,10,26,0.75)"; g.fillRect(x0 - 70, y0 - 50, W + 90, H + 200);
+  g.fillStyle = "rgba(8,10,26,0.75)"; g.fillRect(x0 - 70, y0 - 50, W + 90, H + 240);
   g.strokeStyle = "rgba(148,163,184,0.4)"; g.lineWidth = 1; g.strokeRect(x0, y0, W, H);
   g.font = "15px Ubuntu, sans-serif"; g.fillStyle = "#94a3b8"; g.textAlign = "center";
   for (let tt = 0; tt <= tmax; tt += 5) { g.fillText(tt, X(tt), y0 + H + 20); g.beginPath(); g.moveTo(X(tt), y0 + H); g.lineTo(X(tt), y0 + H + 5); g.stroke(); }
@@ -594,6 +600,7 @@ $("confronto").onchange = e => G.confronto = e.target.value;
 $("scelta_h0").onchange = e => { G.h0 = e.target.value; spiegaGonfia(); };
 for (const id of ["k_suono_v", "k_suono_g"]) $(id).onchange = e => { if (e.target.checked) assicuraAudio(); else fermaTono(); };
 $("b_nascondi").onclick = () => document.body.classList.toggle("quieto");
+$("mostra_riquadri").onclick = () => document.body.classList.remove("quieto");
 window.addEventListener("keydown", e => {
   if (e.target.tagName === "SELECT") return;
   if (e.key === " ") { (sezione === "viaggio" ? $("b_vola") : $("b_play")).click(); e.preventDefault(); }

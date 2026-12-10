@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
 """
-L'universo che accelera 1.0 – le supernove di Pantheon+ e l'energia oscura: vederla, ascoltarla, misurarla
+L'universo che accelera 1.1 – le supernove di Pantheon+ e l'energia oscura: vederla, ascoltarla, misurarla
 © 2026 Edoardo Battistel · licenza BSD-3
 
 Finestra costruita con la libreria comune finestra_comune.py 1.1.
@@ -211,7 +211,7 @@ class Programma:
                         v = p.with_suffix(p.suffix + ".vecchio")
                         if v.exists():
                             v.replace(p) if not p.exists() else v.unlink()
-            ris = me.calcola_tutto(d, avvisa)
+            ris = me.calcola_tutto(d, avvisa) if self.autotest else me.calcola_con_cache(d, avvisa)
             return d, ris
         self.lavoro_carica = self.fc.Lavoro(self.f, lavoro, al_termine=self._caricato,
                                             al_errore=lambda t: self._errore("Dati non caricati", t),
@@ -411,7 +411,7 @@ def senza_finestra(args):
     import matplotlib
     matplotlib.use("Agg")
     d = me.carica_tutto(args.dati or me.DATI, print, rete=True)
-    ris = me.calcola_tutto(d, print)
+    ris = me.calcola_con_cache(d, print)
     print(me.testo_risultati(d, ris, "it"))
     if args.poster:
         for p in me.salva_risultati(d, ris, me.cartella_risultati()):

@@ -1,14 +1,14 @@
 #!/bin/bash
-# L'universo che accelera 1.0 – autotest, compilazione con PyInstaller e installazione su Ubuntu
+# L'universo che accelera 1.1 – autotest, compilazione con PyInstaller e installazione su Ubuntu
 # © 2026 Edoardo Battistel · licenza BSD-3
-# Uso: bash crea_eseguibile_ubuntu.sh   (dalla cartella versione_1.0; chiudere prima il programma)
+# Uso: bash crea_eseguibile_ubuntu.sh   (dalla cartella versione_1.1; chiudere prima il programma)
 set -e
 cd "$(dirname "$0")"
 PY="$HOME/Claude/Astropy/venv_compila/bin/python"
 NOME="EnergiaOscura"
 CLASSE="Energiaoscura"        # classe vera della finestra Tk (solo l'iniziale maiuscola)
 
-echo "=== L'universo che accelera 1.0 – $(date '+%d/%m/%Y %H:%M') ==="
+echo "=== L'universo che accelera 1.1 – $(date '+%d/%m/%Y %H:%M') ==="
 if pgrep -f "$HOME/.local/bin/$NOME" >/dev/null 2>&1; then
     echo "Il programma è aperto: chiudilo prima (altrimenti «File di testo occupato»)."; exit 1
 fi
