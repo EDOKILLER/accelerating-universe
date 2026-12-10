@@ -1,4 +1,4 @@
-=== AUTOTEST L'universo che accelera 1.1 – 08/12/2026 12:51:13
+=== AUTOTEST L'universo che accelera 1.2 – 08/12/2026 13:27:44
 Python 3.14.4, numpy 2.3.5, matplotlib 3.10.7+dfsg1
 --- 1. Calcoli di cosmologia (senza dati)
   OK   distanza universo di sola materia
@@ -19,7 +19,7 @@ Python 3.14.4, numpy 2.3.5, matplotlib 3.10.7+dfsg1
    · 4/6 BAO di DESI…
    · 5/6 energia oscura con w libero…
    · 6/6 età dell'universo e storia dell'espansione…
-   · calcoli finiti in 59 s
+   · calcoli finiti in 60 s
    · pronto: 1701 curve di luce di 1543 supernove, z 0.0012–2.26, 77 con le Cefeidi, DESI BAO
   OK   distanza universo di sola materia
   OK   distanza universo vuoto
@@ -50,7 +50,7 @@ BAO di DESI DR2 (universo piatto): Ω_m = 0,298 ± 0,008; supernove + DESI: curv
    · preparo il suono dell'espansione…
    · suono pronto: 42 s dal Big Bang a 42 miliardi di anni
    · salvo poster, PDF, CSV e JSON…
-   · salvati 9 file in 2026-12-08_1252
+   · salvati 9 file in 2026-12-08_1329
    · pagina: 1543 supernove, 336 kB di dati
    · pagina pronta: 1543 supernove in universo.html
 matplotlib/axis.py:1233: UserWarning: Attempt to set non-positive xlim on a log-scaled axis will be ignored.
@@ -67,7 +67,7 @@ matplotlib/_constrained_layout.py:151: UserWarning: constrained_layout not appli
   OK   tutti i grafici disegnati
   OK   MCMC (3000 passi)  – Ω_m 0.30, Ω_Λ 0.61, accettati 38 %
   OK   suono dell'espansione  – 3617 kB
-  OK   poster, PDF, CSV, JSON  – poster 1116 kB
+  OK   poster, PDF, CSV, JSON  – poster 1115 kB
   OK   pagina WebGL  – 336 kB
   OK   finestra  – 1828 controlli, 0 problemi
   OK   nessun errore nella finestra

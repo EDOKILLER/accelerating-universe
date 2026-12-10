@@ -1,6 +1,6 @@
 # -*- coding: utf-8 -*-
 """
-L'universo che accelera 1.1 – motore dei calcoli (senza finestra)
+L'universo che accelera 1.2 – motore dei calcoli (senza finestra)
 © 2026 Edoardo Battistel · licenza BSD-3
 
 Dati: Pantheon+ (Scolnic et al. 2022, Brout et al. 2022) con la matrice di covarianza STAT+SYS;
@@ -18,11 +18,11 @@ from pathlib import Path
 
 import numpy as np
 
-VERSIONE = "1.1"
+VERSIONE = "1.2"
 FIRMA = "© 2026 Edoardo Battistel"
 DATI = Path.home() / "Scrivania" / "Astronomia" / "Energia_oscura"
 RISULTATI = DATI / "Risultati"
-UA = "Astropy-EnergiaOscura/1.1 (programma personale)"
+UA = "Astropy-EnergiaOscura/1.2 (programma personale)"
 C_KMS = 299792.458
 GYR = 977.792          # 1/(km/s/Mpc) in miliardi di anni
 REPO = "https://raw.githubusercontent.com/PantheonPlusSH0ES/DataRelease/main/Pantheon%2B_Data/4_DISTANCES_AND_COVAR/"

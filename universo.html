@@ -13,8 +13,11 @@
               border-radius: 14px; backdrop-filter: blur(6px); padding: 14px 18px; font-size: 15px; line-height: 1.42; }
   #schede { top: 16px; left: 50%; transform: translateX(-50%); display: flex; gap: 6px; padding: 6px; }
   #schede button { font-size: 16px; padding: 8px 18px; }
-  #orologio { top: 78px; left: 50%; transform: translateX(-50%); text-align: center; padding: 8px 26px; min-width: 330px; }
-  #orologio .grande { font-size: 40px; font-weight: 700; color: #fde68a; font-variant-numeric: tabular-nums; letter-spacing: .5px; }
+  #orologio { top: 78px; left: 50%; transform: translateX(-50%); text-align: center; padding: 8px 26px; min-width: 200px; box-sizing: border-box; }
+  #schede { box-sizing: border-box; flex-wrap: wrap; justify-content: center; }
+  body.stretto #schede button { font-size: 14px; padding: 6px 10px; }
+  body.stretto #orologio { padding: 6px 12px; } body.stretto #orologio .sotto { font-size: 13px; }
+  #orologio .grande { font-size: clamp(24px, 2.6vw, 40px); font-weight: 700; color: #fde68a; font-variant-numeric: tabular-nums; letter-spacing: .5px; }
   #orologio .sotto { font-size: 15px; color: #cbd5e1; }
   #spiega { top: 16px; left: 16px; width: 330px; font-size: 14px; max-height: calc(100vh - 190px); overflow-y: auto; }
   #spiega h2 { margin: 0 0 6px; font-size: 19px; color: #fde68a; font-weight: 600; }
@@ -26,7 +29,7 @@
   #scheda .debole { margin-top: 8px; padding: 8px 10px; border-radius: 9px; background: rgba(180, 83, 9, 0.22); color: #fde68a; }
   #scheda .chiudi { position: absolute; top: 8px; right: 12px; background: none; border: none; font-size: 20px; color: #94a3b8; padding: 2px 6px; }
   #mini { right: 16px; bottom: 86px; width: 380px; height: 236px; padding: 8px; }
-  #mini canvas { position: static; width: 380px; height: 236px; }
+  #mini canvas { position: static; width: 100%; height: 100%; }
   #comandi { bottom: 16px; left: 50%; transform: translateX(-50%); display: flex; flex-wrap: wrap; gap: 8px; align-items: center;
              justify-content: center; max-width: 96vw; padding: 9px 14px; }
   button, select { font: inherit; font-size: 15px; color: #e5e7eb; background: rgba(30, 41, 59, 0.92); border: 1px solid rgba(148,163,184,0.35);
@@ -335,8 +338,8 @@ function disegnaMini(zOra) {
   const c = $("tela_mini"), g = c.getContext("2d"), W = c.width, H = c.height;
   g.clearRect(0, 0, W, H);
   const sx = z => 60 + (Math.log10(z) + 2.2) / (Math.log10(2.4) + 2.2) * (W - 80), sy = v => 30 + (v + 0.9) / 1.7 * (H - 90);
-  g.font = "22px Ubuntu, sans-serif"; g.fillStyle = "#cbd5e1"; g.textAlign = "left";
-  g.fillText("Quanto sono deboli (rispetto a un universo vuoto)", 14, 24);
+  g.font = "28px Ubuntu, sans-serif"; g.fillStyle = "#cbd5e1"; g.textAlign = "left";
+  g.fillText("Quanto sono deboli (rispetto a un universo vuoto)", 14, 30);
   g.strokeStyle = "rgba(148,163,184,0.35)"; g.lineWidth = 1.5; g.beginPath(); g.moveTo(sx(0.0063), sy(0)); g.lineTo(sx(2.4), sy(0)); g.stroke();
   for (const s of SN) {
     if (s.z < 0.0063) continue;
@@ -351,15 +354,16 @@ function disegnaMini(zOra) {
   }
   if (zOra > 0.0063) { g.strokeStyle = "rgba(253,230,138,0.7)"; g.lineWidth = 2; g.beginPath(); g.moveTo(sx(zOra), 34); g.lineTo(sx(zOra), H - 60); g.stroke(); }
   if (V.scelta && V.scelta.z > 0.0063) { const s = V.scelta; g.strokeStyle = "#fff"; g.lineWidth = 3; g.beginPath(); g.arc(sx(s.z), sy(s.mu - s.mu_v), 9, 0, 7); g.stroke(); }
-  g.font = "19px Ubuntu, sans-serif"; g.fillStyle = "#fbbf24"; g.fillText("il nostro universo (con energia oscura)", 14, H - 34);
-  g.fillStyle = "#60a5fa"; g.fillText("solo materia: più vicine, più luminose", 14, H - 10);
-  g.fillStyle = "#94a3b8"; g.textAlign = "right"; g.fillText("↓ più deboli", W - 10, sy(0.62)); g.fillText("z = 0,01 · 0,1 · 1", W - 10, H - 10);
+  g.font = "25px Ubuntu, sans-serif"; g.fillStyle = "#fbbf24"; g.fillText("il nostro universo (energia oscura)", 14, H - 40);
+  g.fillStyle = "#60a5fa"; g.fillText("solo materia", 14, H - 10);
+  g.fillStyle = "#94a3b8"; g.textAlign = "right"; g.fillText("↓ più deboli", W - 10, sy(0.62)); g.fillText("z da 0,01 a 2", W - 10, H - 10);
 }
 
 // ------------------------------------------------------------------ scheda di una supernova
 function mostraScheda(s) {
   V.scelta = s;
   const sch = $("scheda"); sch.style.display = "block";
+  if (typeof LAY !== "undefined") setTimeout(disponi, 0);
   const dM = s.mu - s.mu_m, perc = (1 - Math.pow(10, -0.4 * dM)) * 100;
   const da = s.d / (1 + s.z);                                   // distanza di diametro angolare (Mpc)
   const pixscale = Math.min(12, Math.max(0.262, 0.045 / Math.max(da, 0.5) * 206265 / 256));
@@ -382,7 +386,7 @@ function mostraScheda(s) {
   $("scheda_dentro").innerHTML = testo;
   const img = $("img_ospite"); img.onerror = () => { if (!img.dataset.dss) { img.dataset.dss = 1; img.src = dss; } else img.alt = "immagine non disponibile (serve la rete)"; };
 }
-$("chiudi_scheda").onclick = () => { $("scheda").style.display = "none"; V.scelta = null; };
+$("chiudi_scheda").onclick = () => { $("scheda").style.display = "none"; V.scelta = null; disponi(); };
 
 // ------------------------------------------------------------------ testi di spiegazione
 function spiegaViaggio() {
@@ -483,10 +487,10 @@ function disegnaFinestra(g, x0, y0, L, s, t, titolo, colore) {
   g.font = `600 ${Math.round(L / 22)}px Ubuntu, sans-serif`; g.fillStyle = colore; g.textAlign = "left"; g.fillText(titolo, x0 + 4, y0 - 12);
 }
 
-function disegnaGrafico(g, x0, y0, W, H, t) {
+function disegnaGrafico(g, x0, y0, W, H, t, legH = 120) {
   const st = storie(), tmax = T_FINE(), amax = 4;
   const X = tt => x0 + tt / tmax * W, Y = a => y0 + H - Math.min(a, amax) / amax * H;
-  g.fillStyle = "rgba(8,10,26,0.75)"; g.fillRect(x0 - 70, y0 - 50, W + 90, H + 240);
+  g.fillStyle = "rgba(8,10,26,0.75)"; g.fillRect(x0 - 70, y0 - 50, W + 90, H + 50 + 50 + legH);
   g.strokeStyle = "rgba(148,163,184,0.4)"; g.lineWidth = 1; g.strokeRect(x0, y0, W, H);
   g.font = "15px Ubuntu, sans-serif"; g.fillStyle = "#94a3b8"; g.textAlign = "center";
   for (let tt = 0; tt <= tmax; tt += 5) { g.fillText(tt, X(tt), y0 + H + 20); g.beginPath(); g.moveTo(X(tt), y0 + H); g.lineTo(X(tt), y0 + H + 5); g.stroke(); }
@@ -508,14 +512,21 @@ function disegnaGrafico(g, x0, y0, W, H, t) {
   }
   g.strokeStyle = "rgba(253,230,138,0.8)"; g.lineWidth = 1.5; g.beginPath(); g.moveTo(X(t), y0); g.lineTo(X(t), y0 + H); g.stroke();
   // legenda
-  let ly = y0 + H + 72;
-  g.font = "14px Ubuntu, sans-serif"; g.fillStyle = "#94a3b8"; g.textAlign = "left"; g.fillText("età oggi, con la stessa espansione di oggi:", x0 - 60, ly - 4); ly += 22;
-  for (const k of ["nostro", "materia", "chiuso", "vuoto"]) {
+  const rigaL = Math.min(23, legH / 5);
+  if (rigaL < 10) return;                       // niente spazio: la legenda si salta
+  let ly = y0 + H + 50 + rigaL;
+  // legenda: il carattere si rimpicciolisce finché le righe ci stanno nella larghezza
+  const righe = ["nostro", "materia", "chiuso", "vuoto"].map(k => `${st[k].nome}: ${virgola(st[k].oggi, 1)} miliardi di anni`);
+  g.font = "15px Ubuntu, sans-serif";
+  const lmax = Math.max(...righe.map(r => g.measureText(r).width)), spazioL = W + 20 - 30 + 60;
+  const fl = Math.max(9, Math.min(15, 15 * spazioL / lmax, rigaL * 0.72));
+  g.font = `${Math.min(14, fl)}px Ubuntu, sans-serif`; g.fillStyle = "#94a3b8"; g.textAlign = "left"; g.fillText("età oggi, con la stessa espansione di oggi:", x0 - 60, ly - 4); ly += rigaL;
+  for (const [i, k] of ["nostro", "materia", "chiuso", "vuoto"].entries()) {
     const s = st[k]; g.globalAlpha = (k === "nostro" || k === G.confronto) ? 1 : 0.45;
     g.fillStyle = s.colore; g.fillRect(x0 - 60, ly - 10, 22, 5);
-    g.fillStyle = "#e5e7eb"; g.font = "15px Ubuntu, sans-serif"; g.textAlign = "left";
-    g.fillText(`${s.nome}: ${virgola(s.oggi, 1)} miliardi di anni`, x0 - 30, ly - 3);
-    ly += 23; g.globalAlpha = 1;
+    g.fillStyle = "#e5e7eb"; g.font = `${fl}px Ubuntu, sans-serif`; g.textAlign = "left";
+    g.fillText(righe[i], x0 - 30, ly - 3);
+    ly += rigaL; g.globalAlpha = 1;
   }
 }
 
@@ -529,14 +540,19 @@ function disegnaGonfia(dt) {
   g.scale(pix, pix);
   const w = W / pix, h = H / pix;
   const confr = G.confronto !== "nessuno";
-  const sinistra = QUIETO ? 40 : 380, destra = QUIETO ? 40 : Math.max(380, w * 0.27), y0 = QUIETO ? 60 : 225;
-  const L = Math.max(160, Math.min(h - y0 - (QUIETO ? 60 : 150), (w - sinistra - destra - 30) / (confr ? 2.12 : 1)));
+  const quieto = document.body.classList.contains("quieto");
+  const sinistra = quieto ? 40 : LAY.sinistra, destra = quieto ? 40 : Math.min(460, Math.max(300, w * 0.26));
+  const y0 = quieto ? 60 : LAY.alto + 34, fondo = quieto ? h - 40 : LAY.basso - 8;
+  const L = Math.max(120, Math.min(fondo - y0, (w - sinistra - destra - 30) / (confr ? 2.12 : 1)));
   const xs = sinistra + Math.max(0, (w - sinistra - destra - (confr ? 2.12 : 1) * L) / 2);
   disegnaFinestra(g, xs, y0, L, st.nostro, t, "Il nostro universo", st.nostro.colore);
   if (confr) disegnaFinestra(g, xs + L * 1.12, y0, L, st[G.confronto], t, NOMI_CONFRONTO[G.confronto], st[G.confronto].colore);
-  if (!QUIETO) {
-    const gx = w - destra + 70, gw = destra - 100;
-    disegnaGrafico(g, gx, y0 + 10, gw, Math.min(320, h * 0.36), t);
+  if (!quieto) {
+    // grafico a destra: dall'alto fino ai comandi, lasciando posto a assi e legenda (~170 px)
+    const ro = $("orologio").getBoundingClientRect();
+    const gx = w - destra + 70, gw = destra - 100, gy = ro.right < w - destra - 10 ? 110 : LAY.alto + 40;
+    const gh = Math.max(80, Math.min(320, fondo - gy - 175));
+    disegnaGrafico(g, gx, gy, gw, gh, t, Math.min(125, fondo - (gy + gh + 50)));
   }
   // orologio e fase
   const oggi = st.nostro.oggi;
@@ -586,6 +602,7 @@ function cambiaSezione(s) {
   $("mini").classList.toggle("nascosto", s !== "viaggio"); $("scheda").classList.toggle("nascosto", s !== "viaggio");
   $("fase").style.display = "none";
   if (s === "viaggio") { spiegaViaggio(); fermaTono(); } else spiegaGonfia();
+  if (typeof disponi === "function" && typeof LAY !== "undefined") disponi();
   if (s === "gonfia" && QUIETO) G.t = 0;
   if (s === "viaggio" && QUIETO) { V.D = V.Dmin; V.volo = true; }
 }
@@ -599,12 +616,12 @@ $("b_inizio").onclick = () => { G.t = 0; G.play = true; $("b_play").textContent 
 $("confronto").onchange = e => G.confronto = e.target.value;
 $("scelta_h0").onchange = e => { G.h0 = e.target.value; spiegaGonfia(); };
 for (const id of ["k_suono_v", "k_suono_g"]) $(id).onchange = e => { if (e.target.checked) assicuraAudio(); else fermaTono(); };
-$("b_nascondi").onclick = () => document.body.classList.toggle("quieto");
-$("mostra_riquadri").onclick = () => document.body.classList.remove("quieto");
+$("b_nascondi").onclick = () => { document.body.classList.toggle("quieto"); disponi(); };
+$("mostra_riquadri").onclick = () => { document.body.classList.remove("quieto"); disponi(); };
 window.addEventListener("keydown", e => {
   if (e.target.tagName === "SELECT") return;
   if (e.key === " ") { (sezione === "viaggio" ? $("b_vola") : $("b_play")).click(); e.preventDefault(); }
-  else if (e.key === "h" || e.key === "H") document.body.classList.toggle("quieto");
+  else if (e.key === "h" || e.key === "H") { document.body.classList.toggle("quieto"); disponi(); }
   else if (e.key === "1") cambiaSezione("viaggio");
   else if (e.key === "2") cambiaSezione("gonfia");
   else if (sezione === "viaggio") {
@@ -648,19 +665,64 @@ function vicina(cx, cy) {
   return migliore;
 }
 
+// ------------------------------------------------------------------ disposizione dei riquadri (1.2)
+// Ogni riquadro si misura e gli altri si spostano o si rimpiccioliscono: niente sovrapposizioni anche con
+// finestre basse (schermo ingrandito, dock) o strette.
+const LAY = { sinistra: 380, destra: 16, alto: 200, basso: 700, largS: 330 };
+function disponi() {
+  const W = innerWidth, H = innerHeight, quieto = document.body.classList.contains("quieto");
+  const sp = $("spiega"), co = $("comandi"), mi = $("mini"), sc = $("scheda"), fa = $("fase"), or = $("orologio"), ta = $("schede");
+  const largS = Math.round(Math.min(330, Math.max(230, W * 0.22)));
+  LAY.largS = largS;
+  sp.style.width = largS + "px"; fa.style.width = largS + "px";
+  const sx = quieto ? 16 : 16 + largS + 36 + 16;              // inizio della zona centrale (36 = padding del riquadro)
+  // comandi in basso, tra la colonna di sinistra e il bordo destro
+  co.style.left = sx + "px"; co.style.right = "16px"; co.style.transform = "none"; co.style.maxWidth = "none";
+  const schedaAperta = sezione === "viaggio" && sc.style.display === "block" && !quieto;
+  const destraTop = schedaAperta ? Math.min(400, W * 0.3) + 16 + 36 : 16;
+  // linguette e orologio centrati nella zona libera in alto; se la zona è stretta si rimpiccioliscono e vanno a capo
+  const cx = (sx + (W - destraTop)) / 2, zona = Math.max(180, W - destraTop - sx - 16);
+  document.body.classList.toggle("stretto", zona < 640);
+  for (const el of [ta, or]) { el.style.left = cx + "px"; el.style.transform = "translateX(-50%)"; el.style.maxWidth = zona + "px"; }
+  or.style.top = (ta.getBoundingClientRect().bottom + 10) + "px";
+  sc.style.width = Math.min(360, W * 0.3 - 36) + "px";
+  const rc = co.getBoundingClientRect(), ro = or.getBoundingClientRect();
+  LAY.basso = quieto ? H - 16 : rc.top - 12;
+  LAY.alto = quieto ? 16 : ro.bottom + 12;
+  LAY.sinistra = sx;
+  // colonna di sinistra: spiegazione (e, nella seconda sezione, la fase sotto)
+  const rf = fa.style.display === "block" ? fa.getBoundingClientRect() : null;
+  const fondoS = rf ? rf.top - 12 : H - 16;
+  sp.style.maxHeight = Math.max(80, fondoS - 16 - 30) + "px";
+  // diagramma piccolo a destra, sopra i comandi; si rimpicciolisce (o sparisce) se manca spazio
+  if (sezione === "viaggio") {
+    let wm = Math.min(380, W * 0.28), hm = wm * 236 / 380;
+    const altoMax = (LAY.basso - 16) - (schedaAperta ? 260 : 120);
+    if (hm > altoMax) { hm = altoMax; wm = hm * 380 / 236; }
+    const visibile = hm >= 110 && !quieto;
+    mi.style.display = visibile ? "block" : "none";
+    mi.style.width = wm + "px"; mi.style.height = hm + "px"; mi.style.bottom = (H - LAY.basso) + "px";
+    const fondoScheda = visibile ? LAY.basso - hm - 16 - 12 : LAY.basso;
+    sc.style.maxHeight = Math.max(120, fondoScheda - 16 - 30) + "px";
+  }
+}
+new ResizeObserver(() => disponi()).observe(document.getElementById("comandi"));
+
 // ------------------------------------------------------------------ ciclo
 function misura() {
   const pix = Math.max(1, window.devicePixelRatio || 1);
   for (const id of ["gl", "sopra", "tela2"]) { const c = $(id); c.width = Math.round(innerWidth * pix); c.height = Math.round(innerHeight * pix); }
 }
-window.addEventListener("resize", misura);
+window.addEventListener("resize", () => { misura(); disponi(); });
 misura(); creaSprite(); cambiaSezione(QS.get("sezione") === "gonfia" ? "gonfia" : "viaggio");
 if (QS.has("t")) G.t = +QS.get("t");
 if (QS.has("d")) { V.D = +QS.get("d"); V.R = V.D * 1.9; }
 if (QS.has("sn")) { const s = SN.find(x => x.cid === QS.get("sn")); if (s) mostraScheda(s); }
-let ultimo = performance.now();
+let ultimo = performance.now(), conta = 0;
+disponi();
 function ciclo(ora) {
   const dt = Math.min(0.1, (ora - ultimo) / 1000); ultimo = ora;
+  if (++conta % 10 === 0) disponi();
   if (sezione === "viaggio" && gl) disegnaViaggio(dt); else if (sezione === "gonfia") disegnaGonfia(dt);
   requestAnimationFrame(ciclo);
 }

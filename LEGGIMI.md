@@ -1,4 +1,6 @@
-# L'universo che accelera 1.1
+# L'universo che accelera 1.2
+
+**Novità della 1.2:** la pagina si dispone da sola secondo la misura della finestra (provata da 1100 × 600 a 1920 × 1000 punti): i comandi stanno fra la colonna di sinistra e il bordo destro, il diagramma piccolo e la scheda della supernova si accorciano o spariscono se manca posto, linguette e orologio si restringono e vanno a capo, il grafico «Come cresce l'universo» e la sua legenda si fermano sopra i comandi. Nella 1.1 con lo schermo ingrandito i riquadri si sovrapponevano.
 
 **Novità della 1.1:** nella pagina, quando i riquadri sono nascosti, in basso a destra c'è il pulsante «Mostra i riquadri (H)» (nella 1.0 si poteva solo premere H); legenda del grafico a(t) tutta dentro il suo riquadro; i risultati dei calcoli restano in `cache/risultati.pkl` e dal secondo avvio il programma è pronto subito (si ricalcola da solo se cambiano i file o la versione).
 
