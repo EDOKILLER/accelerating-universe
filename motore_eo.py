@@ -1,0 +1,1182 @@
+# -*- coding: utf-8 -*-
+"""
+L'universo che accelera 1.0 – motore dei calcoli (senza finestra)
+© 2026 Edoardo Battistel · licenza BSD-3
+
+Dati: Pantheon+ (Scolnic et al. 2022, Brout et al. 2022) con la matrice di covarianza STAT+SYS;
+DESI DR2 BAO (file gaussiani distribuiti con Cobaya). Solo numpy (+ matplotlib per i grafici).
+Risultati scientifici e grafici in inglese; messaggi in italiano.
+"""
+import csv
+import json
+import math
+import shutil
+import time
+import urllib.request
+import wave
+from pathlib import Path
+
+import numpy as np
+
+VERSIONE = "1.0"
+FIRMA = "© 2026 Edoardo Battistel"
+DATI = Path.home() / "Scrivania" / "Astronomia" / "Energia_oscura"
+RISULTATI = DATI / "Risultati"
+UA = "Astropy-EnergiaOscura/1.0 (programma personale)"
+C_KMS = 299792.458
+GYR = 977.792          # 1/(km/s/Mpc) in miliardi di anni
+REPO = "https://raw.githubusercontent.com/PantheonPlusSH0ES/DataRelease/main/Pantheon%2B_Data/4_DISTANCES_AND_COVAR/"
+FILE_DAT = "Pantheon+SH0ES.dat"
+FILE_COV = "Pantheon+SH0ES_STAT+SYS.cov"
+DESI_URL = "https://raw.githubusercontent.com/CobayaSampler/bao_data/master/desi_bao_dr2/"
+DESI_FILE = ("desi_gaussian_bao_ALL_GCcomb_mean.txt", "desi_gaussian_bao_ALL_GCcomb_cov.txt")
+Z_MIN = 0.01           # come Brout+2022 per la cosmologia con le sole supernove
+
+SONDAGGI = {1: "SDSS", 4: "SNLS", 5: "CSP", 10: "DES", 15: "Pan-STARRS1", 18: "CNIa0.02", 50: "LOWZ/JRK07",
+            51: "LOSS1", 56: "SOUSA", 57: "LOSS2", 61: "CfA1", 62: "CfA2", 63: "CfA3S", 64: "CfA3K", 65: "CfA4p2",
+            66: "CfA4p3", 100: "HST", 101: "SNAP", 106: "CANDELS", 150: "Foundation"}
+
+# valori pubblicati per il confronto (autotest e testi)
+PUBBLICATI = {
+    "om_piatto": (0.334, 0.018, "Brout et al. 2022, flat ΛCDM, SNe only"),
+    "w_piatto": (-0.90, 0.14, "Brout et al. 2022, flat wCDM, SNe only"),
+    "h0": (73.5, 1.1, "Brout et al. 2022, with SH0ES Cepheid hosts"),
+    "h0_planck": (67.4, 0.5, "Planck 2018 VI, flat ΛCDM"),
+    "om_planck": (0.315, 0.007, "Planck 2018 VI, flat ΛCDM"),
+}
+FONTI = [
+    "Pantheon+: Scolnic et al. 2022, ApJ 938, 113; Brout et al. 2022, ApJ 938, 110 (github.com/PantheonPlusSH0ES/DataRelease)",
+    "SH0ES Cepheid distances: Riess et al. 2022, ApJL 934, L7",
+    "DESI DR2 BAO: DESI Collaboration 2025 (Gaussian likelihood files from github.com/CobayaSampler/bao_data)",
+    "Planck 2018 results VI: Planck Collaboration 2020, A&A 641, A6",
+    "Host images: DESI Legacy Imaging Surveys DR10 (Dey et al. 2019); DSS2 via SkyView",
+]
+# Ω_tot misurato da Edoardo con «Le note del Big Bang» 1.4 (picchi dello spettro di Planck)
+OMEGA_TOT_NOTE = (0.988, 0.030)
+
+
+def _avvisa_nulla(*_):
+    pass
+
+
+# ======================================================================= scaricamento
+def _scarica(url, dest, avvisa, timeout=120):
+    dest = Path(dest)
+    dest.parent.mkdir(parents=True, exist_ok=True)
+    tmp = dest.with_suffix(dest.suffix + ".parziale")
+    req = urllib.request.Request(url, headers={"User-Agent": UA})
+    with urllib.request.urlopen(req, timeout=timeout) as r, open(tmp, "wb") as f:
+        shutil.copyfileobj(r, f, 1 << 20)
+    tmp.replace(dest)
+    avvisa(f"scaricato {dest.name} ({dest.stat().st_size / 1e6:.1f} MB)")
+
+
+def controlla_file(cartella, avvisa=print, rete=True):
+    """Pantheon+ in cartella/pantheon_plus, DESI in cartella/confronti/desi_dr2; scarica ciò che manca."""
+    cartella = Path(cartella)
+    mancano = []
+    for nome in (FILE_DAT, FILE_COV):
+        p = cartella / "pantheon_plus" / nome
+        if not p.exists() or p.stat().st_size < 1000:
+            if rete:
+                try:
+                    avvisa(f"scarico {nome} da GitHub…")
+                    _scarica(REPO + nome.replace("+", "%2B"), p, avvisa)
+                    continue
+                except Exception as e:  # noqa: BLE001
+                    avvisa(f"{nome}: {type(e).__name__}: {e}")
+            mancano.append(nome)
+    for nome in DESI_FILE:
+        p = cartella / "confronti" / "desi_dr2" / nome
+        if not p.exists():
+            if rete:
+                try:
+                    _scarica(DESI_URL + nome, p, avvisa, timeout=60)
+                    continue
+                except Exception as e:  # noqa: BLE001
+                    avvisa(f"{nome}: {type(e).__name__}: {e}")
+            mancano.append(nome)
+    return mancano
+
+
+# ======================================================================= dati
+class Dati:
+    """Le 1701 righe di Pantheon+ (una per curva di luce) e la covarianza."""
+
+    def __init__(self):
+        self.n = 0
+        self.col = {}
+        self.C = None
+        self.desi = None
+        self.cartella = None
+        self.mancano = []
+
+    def __getitem__(self, k):
+        return self.col[k]
+
+    def riassunto(self):
+        nu = len(set(self.col["CID"])) if self.n else 0
+        return (f"{self.n} curve di luce di {nu} supernove, z {self['zHD'].min():.4f}–{self['zHD'].max():.2f}, "
+                f"{int(self['IS_CALIBRATOR'].sum())} con le Cefeidi" + (", DESI BAO" if self.desi else ""))
+
+
+def leggi_dat(p):
+    with open(p, encoding="utf-8", errors="replace") as f:
+        righe = [r.split() for r in f if r.strip() and not r.startswith("#")]
+    nomi = righe[0]
+    corpo = [r for r in righe[1:] if len(r) == len(nomi)]
+    col = {}
+    for j, n in enumerate(nomi):
+        v = [r[j] for r in corpo]
+        if n == "CID":
+            col[n] = np.array(v)
+        else:
+            try:
+                col[n] = np.array(v, float)
+            except ValueError:
+                col[n] = np.array(v)
+    return col
+
+
+def leggi_cov(p, cache=None):
+    p = Path(p)
+    if cache is not None:
+        cache = Path(cache)
+        if cache.exists() and cache.stat().st_mtime >= p.stat().st_mtime:
+            return np.load(cache)
+    with open(p) as f:
+        n = int(f.readline())
+        v = np.array(f.read().split(), float)
+    if v.size != n * n:
+        raise ValueError(f"covarianza: {v.size} valori invece di {n}x{n}")
+    C = v.reshape(n, n)
+    C = 0.5 * (C + C.T)       # nel file la simmetria è al livello dell'arrotondamento (3e-8)
+    if cache is not None:
+        cache.parent.mkdir(parents=True, exist_ok=True)
+        np.save(cache, C)
+    return C
+
+
+def leggi_desi(cartella):
+    cartella = Path(cartella)
+    pm, pc = (cartella / n for n in DESI_FILE)
+    if not (pm.exists() and pc.exists()):
+        return None
+    z, val, tipo = [], [], []
+    for r in pm.read_text().splitlines():
+        s = r.split()
+        if len(s) == 3 and not r.startswith("#"):
+            z.append(float(s[0]))
+            val.append(float(s[1]))
+            tipo.append(s[2])
+    C = np.loadtxt(pc)
+    if C.shape != (len(z), len(z)):
+        return None
+    return {"z": np.array(z), "val": np.array(val), "tipo": tipo, "C": C, "Ci": np.linalg.inv(C)}
+
+
+def carica_tutto(cartella=None, avvisa=print, rete=True):
+    cartella = Path(cartella or DATI)
+    d = Dati()
+    d.cartella = cartella
+    d.mancano = controlla_file(cartella, avvisa, rete)
+    if FILE_DAT in d.mancano or FILE_COV in d.mancano:
+        raise FileNotFoundError("Mancano i file di Pantheon+ in " + str(cartella / "pantheon_plus") +
+                                " (lancia la prova di rete o «Aggiorna i dati» con la rete).")
+    avvisa("leggo Pantheon+…")
+    d.col = leggi_dat(cartella / "pantheon_plus" / FILE_DAT)
+    d.n = len(d.col["CID"])
+    avvisa("leggo la matrice di covarianza (1701 × 1701)…")
+    d.C = leggi_cov(cartella / "pantheon_plus" / FILE_COV, cache=cartella / "cache" / "covarianza.npy")
+    if d.C.shape[0] != d.n:
+        raise ValueError(f"la covarianza è {d.C.shape[0]}x{d.C.shape[0]} ma le righe sono {d.n}")
+    d.desi = leggi_desi(cartella / "confronti" / "desi_dr2")
+    avvisa("dati pronti: " + d.riassunto())
+    return d
+
+
+# ======================================================================= cosmologia
+_ZG = np.linspace(0.0, 2.6, 5201)
+
+
+def E(z, om, ol, w=-1.0):
+    ok = 1.0 - om - ol
+    z = np.asarray(z, float)
+    de = ol * (1 + z) ** (3 * (1 + w)) if w != -1.0 else ol
+    with np.errstate(invalid="ignore"):
+        return np.sqrt(om * (1 + z) ** 3 + ok * (1 + z) ** 2 + de)
+
+
+def distanza_trasversa(z, om, ol, w=-1.0):
+    """D_M in unità di c/H0 (vettoriale). NaN se l'universo non arriva a quel z (rimbalzo)."""
+    e = E(_ZG, om, ol, w)
+    if not np.all(np.isfinite(e)) or np.any(e <= 0):
+        return np.full(np.shape(z), np.nan)
+    integ = np.concatenate([[0.0], np.cumsum(0.5 * (1 / e[1:] + 1 / e[:-1]) * np.diff(_ZG))])
+    dc = np.interp(z, _ZG, integ)
+    ok = 1.0 - om - ol
+    if abs(ok) < 1e-8:
+        return dc
+    s = math.sqrt(abs(ok))
+    dm = np.sinh(s * dc) / s if ok > 0 else np.sin(s * dc) / s
+    return np.where(dm > 0, dm, np.nan)
+
+
+def tempo_ritardo(z, om, ol, h0, w=-1.0):
+    """Tempo di viaggio della luce (miliardi di anni) da redshift z."""
+    zg = np.linspace(0, max(float(np.max(z)), 1e-6) * 1.0001, 4001)
+    f = 1 / ((1 + zg) * E(zg, om, ol, w))
+    integ = np.concatenate([[0.0], np.cumsum(0.5 * (f[1:] + f[:-1]) * np.diff(zg))])
+    return np.interp(z, zg, integ) * GYR / h0
+
+
+def eta_universo(om, ol, h0, w=-1.0):
+    a = np.linspace(1e-7, 1, 200001)
+    with np.errstate(invalid="ignore", divide="ignore"):
+        ad = np.sqrt(om / a + (1 - om - ol) + ol * a ** (-1 - 3 * w))
+    if not np.all(np.isfinite(ad)) or np.any(ad <= 0):
+        return float("nan")
+    return float(np.trapezoid(1 / ad, a) * GYR / h0)
+
+
+def redshift_transizione(om, ol):
+    """z in cui l'espansione smette di rallentare (ä = 0), per w = -1."""
+    if ol <= 0:
+        return float("nan")
+    return (2 * ol / om) ** (1 / 3) - 1
+
+
+# ======================================================================= verosimiglianza delle supernove
+class Supernove:
+    """χ² con M marginalizzato analiticamente (Goliath et al. 2001) sulle righe con z_HD > Z_MIN."""
+
+    def __init__(self, d, zmin=Z_MIN):
+        self.sel = d["zHD"] > zmin
+        self.z = d["zHD"][self.sel]
+        self.zh = d["zHEL"][self.sel]
+        self.m = d["m_b_corr"][self.sel]
+        self.Ci = np.linalg.inv(d.C[np.ix_(self.sel, self.sel)])
+        self.somma = float(self.Ci.sum())
+        self.n = int(self.sel.sum())
+
+    def chi2(self, om, ol, w=-1.0):
+        dm = distanza_trasversa(self.z, om, ol, w)
+        if not np.all(np.isfinite(dm)):
+            return np.inf
+        r = self.m - 5 * np.log10((1 + self.zh) * dm)
+        a = self.Ci @ r
+        return float(r @ a - a.sum() ** 2 / self.somma)
+
+    def offset(self, om, ol, w=-1.0):
+        """M + 5 log10(c/H0) + 25 migliore (per i grafici)."""
+        r = self.m - 5 * np.log10((1 + self.zh) * distanza_trasversa(self.z, om, ol, w))
+        return float((self.Ci @ r).sum() / self.somma)
+
+
+class DistanzaCefeidi:
+    """Supernove + Cefeidi (come SH0ES/Brout): calibratori con CEPH_DIST, flusso di Hubble z > Z_MIN.
+    Per Ω_m fisso il modello è lineare in M e 5 log10 H0: minimi quadrati generalizzati esatti."""
+
+    def __init__(self, d, zmin=Z_MIN):
+        cal = d["IS_CALIBRATOR"] == 1
+        self.sel = cal | (d["zHD"] > zmin)
+        self.cal = cal[self.sel]
+        self.z = d["zHD"][self.sel]
+        self.zh = d["zHEL"][self.sel]
+        self.m = d["m_b_corr"][self.sel]
+        self.ceph = d["CEPH_DIST"][self.sel]
+        self.Ci = np.linalg.inv(d.C[np.ix_(self.sel, self.sel)])
+        self.n_cal = int(self.cal.sum())
+        self.n = int(self.sel.sum())
+
+    def adatta(self, om, ol=None, w=-1.0):
+        ol = 1 - om if ol is None else ol
+        dm = distanza_trasversa(self.z, om, ol, w)
+        mu0 = np.where(self.cal, self.ceph, 5 * np.log10((1 + self.zh) * dm * C_KMS) + 25)
+        y = self.m - mu0
+        # y = M - h * [flusso di Hubble], h = 5 log10 H0
+        X = np.column_stack([np.ones_like(y), -(~self.cal).astype(float)])
+        F = X.T @ self.Ci @ X
+        cov = np.linalg.inv(F)
+        beta = cov @ (X.T @ self.Ci @ y)
+        r = y - X @ beta
+        h0 = 10 ** (beta[1] / 5)
+        return {"M": float(beta[0]), "h0": float(h0), "h0_err": float(h0 * math.log(10) / 5 * math.sqrt(cov[1, 1])),
+                "M_err": float(math.sqrt(cov[0, 0])), "chi2": float(r @ self.Ci @ r)}
+
+
+# ======================================================================= BAO di DESI
+def chi2_desi(desi, om, ol, w=-1.0):
+    """Le misure sono D/r_d = (c/(H0 r_d)) × g(z): la scala s = c/(H0 r_d) si toglie analiticamente."""
+    z = desi["z"]
+    dm = distanza_trasversa(z, om, ol, w)
+    if not np.all(np.isfinite(dm)):
+        return np.inf
+    dh = 1 / E(z, om, ol, w)
+    g = np.empty_like(z)
+    for i, t in enumerate(desi["tipo"]):
+        if t == "DM_over_rs":
+            g[i] = dm[i]
+        elif t == "DH_over_rs":
+            g[i] = dh[i]
+        elif t == "DV_over_rs":
+            g[i] = (z[i] * dm[i] ** 2 * dh[i]) ** (1 / 3)
+        else:
+            return np.inf
+    Ci, v = desi["Ci"], desi["val"]
+    s = (g @ Ci @ v) / (g @ Ci @ g)
+    r = v - s * g
+    return float(r @ Ci @ r)
+
+
+# ======================================================================= adattamenti
+def _parabola(x, y, i):
+    j = slice(max(i - 5, 0), min(i + 6, len(x)))
+    p = np.polyfit(x[j], y[j], 2)
+    if p[0] <= 0:
+        return float(x[i]), float("nan"), float(y[i])
+    xm = -p[1] / (2 * p[0])
+    return float(xm), float(1 / math.sqrt(p[0])), float(np.polyval(p, xm))
+
+
+def _livelli(chi2):
+    """Δχ² a 68 % e 95 % per due parametri."""
+    m = np.nanmin(chi2)
+    return m + 2.30, m + 6.18
+
+
+def _medie_griglia(x, y, chi2):
+    """Media e deviazione standard dalla verosimiglianza sulla griglia (priori piatti)."""
+    L = np.exp(-0.5 * (chi2 - np.nanmin(chi2)))
+    L = np.where(np.isfinite(L), L, 0)
+    L /= L.sum()
+    px, py = L.sum(axis=0), L.sum(axis=1)
+    mx, my = float((px * x).sum()), float((py * y).sum())
+    return mx, float(math.sqrt((px * (x - mx) ** 2).sum())), my, float(math.sqrt((py * (y - my) ** 2).sum()))
+
+
+def calcola_tutto(d, avvisa=print, griglia=61):
+    t0 = time.time()
+    ris = {"versione": VERSIONE}
+    sn = Supernove(d)
+    ris["n_sn"] = sn.n
+    # 1. ΛCDM piatto
+    avvisa("1/6 universo piatto con energia oscura (ΛCDM)…")
+    oms = np.linspace(0.05, 0.75, 141)
+    c2 = np.array([sn.chi2(o, 1 - o) for o in oms])
+    om, om_err, c2min = _parabola(oms, c2, int(np.argmin(c2)))
+    ris["piatto"] = {"om": om, "om_err": om_err, "ol": 1 - om, "chi2": c2min, "gdl": sn.n - 2,
+                     "scansione": [oms.tolist(), c2.tolist()]}
+    # universi «sbagliati»
+    ris["solo_materia"] = {"chi2": sn.chi2(1.0, 0.0)}
+    ris["solo_materia"]["delta"] = ris["solo_materia"]["chi2"] - c2min
+    oms2 = np.linspace(0.0, 1.0, 101)
+    c2b = np.array([sn.chi2(o, 0.0) for o in oms2])
+    i = int(np.argmin(c2b))
+    ris["senza_lambda"] = {"om": float(oms2[i]), "chi2": float(c2b[i]), "delta": float(c2b[i] - c2min)}
+    ris["vuoto"] = {"chi2": sn.chi2(0.0, 0.0), "delta": sn.chi2(0.0, 0.0) - c2min}
+    # 2. H0 con le Cefeidi
+    avvisa("2/6 costante di Hubble con le Cefeidi…")
+    cef = DistanzaCefeidi(d)
+    sc = [(o, cef.adatta(o)) for o in np.linspace(0.2, 0.5, 31)]
+    c2h = np.array([s[1]["chi2"] for s in sc])
+    i = int(np.argmin(c2h))
+    om_h, om_h_err, _ = _parabola(np.array([s[0] for s in sc]), c2h, i)
+    a = cef.adatta(om_h)
+    # errore di H0 che comprende l'incertezza di Ω_m (per Ω_m ± σ l'H0 cambia poco)
+    dh = abs(cef.adatta(om_h + om_h_err)["h0"] - cef.adatta(om_h - om_h_err)["h0"]) / 2 if om_h_err == om_h_err else 0
+    ris["h0"] = {"h0": a["h0"], "h0_err": math.hypot(a["h0_err"], dh), "M": a["M"], "M_err": a["M_err"],
+                 "om": om_h, "om_err": om_h_err, "chi2": a["chi2"], "n": cef.n, "n_cal": cef.n_cal}
+    h0 = a["h0"]
+    # 3. Ω_m–Ω_Λ liberi
+    avvisa("3/6 Ω_m e Ω_Λ liberi (griglia)…")
+    gom = np.linspace(0.0, 1.0, griglia)
+    gol = np.linspace(0.0, 1.5, int(griglia * 1.5) - (1 if griglia % 2 == 0 else 0))
+    m = np.array([[sn.chi2(o, l) for o in gom] for l in gol])
+    mx, sx, my, sy = _medie_griglia(gom, gol, np.where(np.isfinite(m), m, np.nan))
+    a_, b_ = np.unravel_index(np.nanargmin(np.where(np.isfinite(m), m, np.nan)), m.shape)
+    ris["libero"] = {"om": mx, "om_err": sx, "ol": my, "ol_err": sy, "om_min": float(gom[b_]), "ol_min": float(gol[a_]),
+                     "chi2": float(np.nanmin(m)),
+                     "prob_accelera": float(_prob(gom, gol, m, lambda O, L: L > O / 2)),
+                     "prob_lambda_positivo": float(_prob(gom, gol, m, lambda O, L: L > 0.02))}
+    ris["griglia_sn"] = {"om": gom.tolist(), "ol": gol.tolist(), "chi2": np.where(np.isfinite(m), m, 1e9).tolist()}
+    # 4. BAO di DESI sulla stessa griglia
+    if d.desi is not None:
+        avvisa("4/6 BAO di DESI…")
+        mb = np.array([[chi2_desi(d.desi, o, l) for o in gom] for l in gol])
+        ris["griglia_desi"] = {"chi2": np.where(np.isfinite(mb), mb, 1e9).tolist()}
+        c2d = np.array([chi2_desi(d.desi, o, 1 - o) for o in oms])
+        omd, omd_err, _ = _parabola(oms, c2d, int(np.argmin(c2d)))
+        ris["desi_piatto"] = {"om": omd, "om_err": omd_err}
+        tot = m + mb
+        mx2, sx2, my2, sy2 = _medie_griglia(gom, gol, np.where(np.isfinite(tot), tot, np.nan))
+        ris["sn_desi"] = {"om": mx2, "om_err": sx2, "ol": my2, "ol_err": sy2, "ok": 1 - mx2 - my2}
+    # 5. wCDM piatto
+    avvisa("5/6 energia oscura con w libero…")
+    gw = np.linspace(-2.0, -0.3, 69)
+    gom2 = np.linspace(0.02, 0.6, 59)
+    mw = np.array([[sn.chi2(o, 1 - o, w) for o in gom2] for w in gw])
+    mxw, sxw, myw, syw = _medie_griglia(gom2, gw, np.where(np.isfinite(mw), mw, np.nan))
+    a_, b_ = np.unravel_index(np.nanargmin(np.where(np.isfinite(mw), mw, np.nan)), mw.shape)
+    ris["w"] = {"om": mxw, "om_err": sxw, "w": myw, "w_err": syw, "w_min": float(gw[a_]), "om_min": float(gom2[b_])}
+    ris["griglia_w"] = {"om": gom2.tolist(), "w": gw.tolist(), "chi2": np.where(np.isfinite(mw), mw, 1e9).tolist()}
+    # 6. grandezze derivate e storia dell'espansione
+    avvisa("6/6 età dell'universo e storia dell'espansione…")
+    om, ol = ris["piatto"]["om"], ris["piatto"]["ol"]
+    ris["derivate"] = {
+        "q0": om / 2 - ol,
+        "z_transizione": redshift_transizione(om, ol),
+        "eta": eta_universo(om, ol, h0),
+        "eta_h0_planck": eta_universo(om, ol, PUBBLICATI["h0_planck"][0]),
+        "eta_planck": eta_universo(PUBBLICATI["om_planck"][0], 1 - PUBBLICATI["om_planck"][0], PUBBLICATI["h0_planck"][0]),
+        "t_transizione_fa": float(tempo_ritardo(redshift_transizione(om, ol), om, ol, h0)),
+    }
+    ris["storia"] = storie(om, h0)
+    ris["sn_offset"] = sn.offset(om, ol)
+    ris["secondi"] = time.time() - t0
+    avvisa(f"calcoli finiti in {ris['secondi']:.0f} s")
+    return ris
+
+
+def _prob(gx, gy, chi2, condizione):
+    L = np.exp(-0.5 * (chi2 - np.nanmin(np.where(np.isfinite(chi2), chi2, np.nan))))
+    L = np.where(np.isfinite(L), L, 0)
+    O, Lm = np.meshgrid(gx, gy)
+    return (L * condizione(O, Lm)).sum() / L.sum()
+
+
+# ======================================================================= MCMC (Metropolis adattivo, numpy)
+def mcmc(d, passi=20000, avvisa=print, fermo=None, seme=11):
+    """Ω_m, Ω_Λ (M marginalizzato) con le sole supernove; priori piatti 0 < Ω_m < 1.5, -0.5 < Ω_Λ < 2."""
+    sn = Supernove(d)
+    rng = np.random.default_rng(seme)
+    x = np.array([0.33, 0.67])
+    c = sn.chi2(*x)
+    passo = np.array([[0.06 ** 2, 0.04 * 0.06 * 0.9], [0.04 * 0.06 * 0.9, 0.09 ** 2]])
+    catena = np.empty((passi, 2))
+    acc = 0
+    t0 = time.time()
+    for k in range(passi):
+        y = rng.multivariate_normal(x, passo)
+        if 0 < y[0] < 1.5 and -0.5 < y[1] < 2.0:
+            cy = sn.chi2(*y)
+            if np.isfinite(cy) and math.log(rng.random() + 1e-300) < -0.5 * (cy - c):
+                x, c = y, cy
+                acc += 1
+        catena[k] = x
+        if k in (1000, 3000) or (k > 3000 and k % 5000 == 0):
+            parte = catena[k // 2:k + 1]
+            passo = np.cov(parte.T) * 2.38 ** 2 / 2 + np.eye(2) * 1e-8
+        if k % 1000 == 0 and k:
+            avvisa(f"MCMC: {k}/{passi} passi, accettati {100 * acc / k:.0f} % "
+                   f"({(time.time() - t0) / k * (passi - k):.0f} s alla fine)")
+            if fermo is not None and fermo.is_set():
+                catena = catena[:k]
+                break
+    buona = catena[len(catena) // 4:]
+    om, ol = buona[:, 0], buona[:, 1]
+    q0 = om / 2 - ol
+    # R̂ di Gelman-Rubin con la catena divisa in 4
+    parti = np.array_split(buona, 4)
+    medie = np.array([p.mean(0) for p in parti])
+    var_in = np.array([p.var(0, ddof=1) for p in parti]).mean(0)
+    nn = len(parti[0])
+    var_tra = nn * medie.var(0, ddof=1)
+    rhat = np.sqrt(((nn - 1) / nn * var_in + var_tra / nn) / var_in)
+    return {"passi": len(catena), "accettati": acc / max(len(catena), 1), "catena": catena,
+            "om": (float(om.mean()), float(om.std())), "ol": (float(ol.mean()), float(ol.std())),
+            "q0": (float(q0.mean()), float(q0.std())), "p_accelera": float((q0 < 0).mean()),
+            "p_lambda": float((ol > 0).mean()), "rhat": rhat.tolist()}
+
+
+# ======================================================================= storia dell'espansione a(t)
+MODELLI = [
+    # chiave, nome italiano, nome inglese, Ω_m, Ω_Λ, colore
+    ("nostro", "Il nostro universo (misurato)", "Our universe (measured)", None, None, "#fbbf24"),
+    ("materia", "Solo materia (piatto)", "Matter only (flat)", 1.0, 0.0, "#60a5fa"),
+    ("chiuso", "Molta materia: si richiude", "Lots of matter: recollapses", 3.0, 0.0, "#f87171"),
+    ("vuoto", "Universo vuoto", "Empty universe", 0.0, 0.0, "#a3a3a3"),
+]
+
+
+def storia(om, ol, h0, t_futuro=45.0, passo=0.005):
+    """Integra ä = H0² (-Ω_m/(2a²) + Ω_Λ a) all'indietro fino al Big Bang e in avanti.
+    Restituisce tempi dal Big Bang (miliardi di anni), a(t), ȧ (in unità di H0 di oggi), t di oggi."""
+    H = h0 / GYR
+
+    def acc(a):
+        return H * H * (-om / (2 * a * a) + ol * a)
+
+    def integra(verso, t_max):
+        t, a, v = 0.0, 1.0, H
+        ts, as_, vs = [0.0], [1.0], [v]
+        while abs(t) < t_max:
+            dt = verso * passo * min(1.0, a / 0.05) if verso < 0 else passo
+            # RK4 su (a, v)
+            k1a, k1v = v, acc(a)
+            a2 = a + 0.5 * dt * k1a
+            if a2 <= 0:
+                break
+            k2a, k2v = v + 0.5 * dt * k1v, acc(a2)
+            a3 = a + 0.5 * dt * k2a
+            if a3 <= 0:
+                break
+            k3a, k3v = v + 0.5 * dt * k2v, acc(a3)
+            a4 = a + dt * k3a
+            if a4 <= 0:
+                break
+            k4a, k4v = v + dt * k3v, acc(a4)
+            a_n = a + dt / 6 * (k1a + 2 * k2a + 2 * k3a + k4a)
+            v_n = v + dt / 6 * (k1v + 2 * k2v + 2 * k3v + k4v)
+            if a_n <= 1e-3 or not math.isfinite(a_n):
+                break
+            t, a, v = t + dt, a_n, v_n
+            ts.append(t)
+            as_.append(a)
+            vs.append(v)
+            if a > 60:
+                break
+        return ts, as_, vs
+
+    tb, ab, vb = integra(-1, 40.0)
+    # ultimo pezzo fino ad a = 0: a ∝ t^(2/3) (materia) o ∝ t (vuoto)
+    t0_bb = -tb[-1] + (ab[-1] / vb[-1]) * (2 / 3 if om > 0 else 1.0)
+    tf, af, vf = integra(1, t_futuro)
+    t = np.array(tb[::-1][:-1] + tf) + t0_bb
+    a = np.array(ab[::-1][:-1] + af)
+    v = np.array(vb[::-1][:-1] + vf) / H
+    t = np.concatenate([[0.0], t])
+    a = np.concatenate([[0.0], a])
+    v = np.concatenate([[v[0] * 3 if om > 0 else v[0]], v])
+    return {"t": t, "a": a, "adot": v, "oggi": float(t0_bb)}
+
+
+def storie(om, h0, t_futuro=None):
+    out = {}
+    for chiave, it, en, o, l, col in MODELLI:
+        if chiave == "nostro":
+            o, l = om, 1 - om
+        s = storia(o, l, h0, t_futuro=t_futuro or 45.0)
+        # ricampiona a passo fisso di tempo (0,05 miliardi di anni) per la pagina
+        tt = np.arange(0, s["t"].max(), 0.05)
+        out[chiave] = {"nome": it, "nome_en": en, "om": o, "ol": l, "colore": col, "oggi": s["oggi"],
+                       "t": tt.round(3).tolist(), "a": np.interp(tt, s["t"], s["a"]).round(4).tolist(),
+                       "adot": np.interp(tt, s["t"], s["adot"]).round(4).tolist(),
+                       "fine": float(s["t"].max()), "richiude": bool(s["adot"][-1] < 0 and s["a"][-1] < 1)}
+    return out
+
+
+# ======================================================================= tabella delle supernove
+def anno_da_mjd(mjd):
+    return 1858.8767 + np.asarray(mjd, float) / 365.2425
+
+
+def tabella_supernove(d, ris):
+    """Una riga per supernova (le curve di luce doppie, da sondaggi diversi, si uniscono)."""
+    om, h0, M = ris["piatto"]["om"], ris["h0"]["h0"], ris["h0"]["M"]
+    cid = d["CID"]
+    gruppi = {}
+    for i, c in enumerate(cid):
+        gruppi.setdefault(c, []).append(i)
+    righe = []
+    for c, idx in gruppi.items():
+        idx = np.array(idx)
+        Ci = np.linalg.inv(d.C[np.ix_(idx, idx)])
+        w = Ci.sum(axis=1)
+        mb = float((w * d["m_b_corr"][idx]).sum() / w.sum())
+        err = float(1 / math.sqrt(Ci.sum()))
+        i0 = idx[0]
+        righe.append({"cid": c, "z": float(d["zHD"][i0]), "zhel": float(d["zHEL"][i0]), "ra": float(d["RA"][i0]),
+                      "dec": float(d["DEC"][i0]), "mb": mb, "err": err, "cal": bool(d["IS_CALIBRATOR"][i0] == 1),
+                      "ceph": float(d["CEPH_DIST"][i0]) if d["IS_CALIBRATOR"][i0] == 1 else None,
+                      "sondaggi": sorted({SONDAGGI.get(int(d["IDSURVEY"][j]), str(int(d["IDSURVEY"][j]))) for j in idx}),
+                      "anno": float(np.nanmedian(anno_da_mjd(d["PKMJD"][idx]))),
+                      "massa_ospite": float(d["HOST_LOGMASS"][i0]) if d["HOST_LOGMASS"][i0] > 0 else None,
+                      "x1": float(d["x1"][i0]), "c": float(d["c"][i0]), "n_curve": len(idx)})
+    z = np.array([r["z"] for r in righe])
+    zh = np.array([r["zhel"] for r in righe])
+    dm = distanza_trasversa(z, om, 1 - om) * C_KMS / h0
+    dm_vuoto = distanza_trasversa(z, 0.0, 0.0) * C_KMS / h0
+    dm_mat = distanza_trasversa(z, 1.0, 0.0) * C_KMS / h0
+    tl = tempo_ritardo(z, om, 1 - om, h0)
+    for k, r in enumerate(righe):
+        r["mu"] = r["mb"] - M
+        r["dc_mpc"] = float(dm[k])
+        r["tempo_fa"] = float(tl[k])
+        r["mu_lcdm"] = float(5 * np.log10((1 + zh[k]) * dm[k]) + 25)
+        r["mu_vuoto"] = float(5 * np.log10((1 + zh[k]) * dm_vuoto[k]) + 25)
+        r["mu_materia"] = float(5 * np.log10((1 + zh[k]) * dm_mat[k]) + 25)
+    righe.sort(key=lambda r: r["z"])
+    return righe
+
+
+# ======================================================================= testi
+def _v(x, cifre=3):
+    return f"{x:.{cifre}f}".replace(".", ",")
+
+
+def testo_risultati(d, ris, lingua="it", mc=None):
+    p, h, l, w, der = ris["piatto"], ris["h0"], ris["libero"], ris["w"], ris["derivate"]
+    sig_mat = math.sqrt(max(ris["solo_materia"]["delta"], 0))
+    sig_lam = math.sqrt(max(ris["senza_lambda"]["delta"], 0))
+    if lingua == "it":
+        r = [
+            f"Supernove usate: {ris['n_sn']} curve di luce con z > {_v(Z_MIN, 2)} (covarianza completa STAT+SYS)",
+            f"Universo piatto: Ω_m = {_v(p['om'])} ± {_v(p['om_err'])}, Ω_Λ = {_v(p['ol'])}  (Brout 2022: 0,334 ± 0,018)",
+            f"Senza energia oscura il miglior universo (Ω_m = {_v(ris['senza_lambda']['om'], 2)}) va peggio: Δχ² = "
+            f"{ris['senza_lambda']['delta']:.0f} (~{sig_lam:.0f} σ); solo materia Δχ² = {ris['solo_materia']['delta']:.0f}",
+            f"Ω_m e Ω_Λ liberi: Ω_m = {_v(l['om'], 2)} ± {_v(l['om_err'], 2)}, Ω_Λ = {_v(l['ol'], 2)} ± {_v(l['ol_err'], 2)}; "
+            f"probabilità che l'espansione acceleri oggi: " + (f"{100 * l['prob_accelera']:.2f} %".replace(".", ",")
+                                                              if l['prob_accelera'] < 0.9999 else "oltre il 99,99 %"),
+            f"H₀ con le Cefeidi ({h['n_cal']} calibratori): {_v(h['h0'], 2)} ± {_v(h['h0_err'], 2)} km/s/Mpc "
+            f"(Brout 2022: 73,5 ± 1,1; Planck: 67,4 ± 0,5)",
+            f"Energia oscura con w libero: w = {_v(w['w'], 2)} ± {_v(w['w_err'], 2)} (Brout 2022: −0,90 ± 0,14; "
+            f"costante cosmologica: −1)",
+            f"Parametro di decelerazione oggi q₀ = {_v(der['q0'], 2)} (negativo = accelera); l'accelerazione è "
+            f"cominciata a z = {_v(der['z_transizione'], 2)}, {_v(der['t_transizione_fa'], 1)} miliardi di anni fa",
+            f"Età dell'universo: {_v(der['eta'], 2)} miliardi di anni con H₀ = {_v(h['h0'], 1)}; "
+            f"{_v(der['eta_h0_planck'], 2)} con H₀ di Planck; Planck da solo {_v(der['eta_planck'], 2)}",
+        ]
+        if "desi_piatto" in ris:
+            r.append(f"BAO di DESI DR2 (universo piatto): Ω_m = {_v(ris['desi_piatto']['om'])} ± "
+                     f"{_v(ris['desi_piatto']['om_err'])}; supernove + DESI: curvatura Ω_K = {_v(ris['sn_desi']['ok'], 2)}")
+        if mc:
+            r.append(f"MCMC ({mc['passi']} passi, R̂ {max(mc['rhat']):.3f}): Ω_m = {_v(mc['om'][0], 2)} ± {_v(mc['om'][1], 2)}, "
+                     f"Ω_Λ = {_v(mc['ol'][0], 2)} ± {_v(mc['ol'][1], 2)}, q₀ = {_v(mc['q0'][0], 2)} ± {_v(mc['q0'][1], 2)}")
+        return "\n".join(r).replace("R̂", "indice R")
+    r = [
+        f"Supernovae used: {ris['n_sn']} light curves with z > {Z_MIN} (full STAT+SYS covariance)",
+        f"Flat ΛCDM: Ωm = {p['om']:.3f} ± {p['om_err']:.3f}, ΩΛ = {p['ol']:.3f}  (Brout+2022: 0.334 ± 0.018)",
+        f"Best universe without dark energy (Ωm = {ris['senza_lambda']['om']:.2f}): Δχ² = {ris['senza_lambda']['delta']:.0f} "
+        f"(~{sig_lam:.0f}σ); matter only Δχ² = {ris['solo_materia']['delta']:.0f} (~{sig_mat:.0f}σ)",
+        f"Free Ωm, ΩΛ: Ωm = {l['om']:.2f} ± {l['om_err']:.2f}, ΩΛ = {l['ol']:.2f} ± {l['ol_err']:.2f}",
+        f"H0 with Cepheid hosts ({h['n_cal']} calibrators): {h['h0']:.2f} ± {h['h0_err']:.2f} km/s/Mpc "
+        f"(Brout+2022: 73.5 ± 1.1; Planck 2018: 67.4 ± 0.5)",
+        f"Flat wCDM: w = {w['w']:.2f} ± {w['w_err']:.2f} (Brout+2022: −0.90 ± 0.14)",
+        f"Deceleration parameter q0 = {der['q0']:.2f}; acceleration began at z = {der['z_transizione']:.2f}, "
+        f"{der['t_transizione_fa']:.1f} Gyr ago",
+        f"Age of the Universe: {der['eta']:.2f} Gyr (H0 = {h['h0']:.1f}); {der['eta_h0_planck']:.2f} Gyr with Planck H0",
+    ]
+    if "desi_piatto" in ris:
+        r.append(f"DESI DR2 BAO (flat): Ωm = {ris['desi_piatto']['om']:.3f} ± {ris['desi_piatto']['om_err']:.3f}; "
+                 f"SNe + DESI: ΩK = {ris['sn_desi']['ok']:.2f}")
+    if mc:
+        r.append(f"MCMC ({mc['passi']} steps, R̂ {max(mc['rhat']):.3f}): Ωm = {mc['om'][0]:.2f} ± {mc['om'][1]:.2f}, "
+                 f"ΩΛ = {mc['ol'][0]:.2f} ± {mc['ol'][1]:.2f}, q0 = {mc['q0'][0]:.2f} ± {mc['q0'][1]:.2f}")
+    return "\n".join(r)
+
+
+# ======================================================================= pagina WebGL
+def esporta_pagina(d, ris, cartella, avvisa=print):
+    cartella = Path(cartella)
+    cartella.mkdir(parents=True, exist_ok=True)
+    righe = tabella_supernove(d, ris)
+    sn = []
+    for r in righe:
+        sn.append([r["cid"], round(r["z"], 5), round(r["ra"], 5), round(r["dec"], 5), round(r["dc_mpc"], 2),
+                   round(r["tempo_fa"], 4), round(r["mu"], 3), round(r["err"], 3), round(r["mu_lcdm"], 3),
+                   round(r["mu_vuoto"], 3), round(r["mu_materia"], 3), round(r["anno"], 2), "/".join(r["sondaggi"]),
+                   1 if r["cal"] else 0, r["massa_ospite"] and round(r["massa_ospite"], 2), r["n_curve"]])
+    om, h0 = ris["piatto"]["om"], ris["h0"]["h0"]
+    # curve del diagramma di Hubble per la pagina
+    zc = np.geomspace(0.001, 2.4, 200)
+    curve = {}
+    for chiave, o, l in (("lcdm", om, 1 - om), ("vuoto", 0.0, 0.0), ("materia", 1.0, 0.0)):
+        curve[chiave] = (5 * np.log10((1 + zc) * distanza_trasversa(zc, o, l) * C_KMS / h0) + 25).round(4).tolist()
+    # gusci del tempo per il viaggio: raggio comovente a 1, 2, … miliardi di anni fa
+    zz = np.linspace(0, 3.5, 3501)
+    tl = tempo_ritardo(zz, om, 1 - om, h0)
+    dcz = distanza_trasversa(zz, om, 1 - om) * C_KMS / h0
+    gusci = []
+    for g in range(1, int(tl.max())):
+        zg = float(np.interp(g, tl, zz))
+        gusci.append([g, round(zg, 4), round(float(np.interp(zg, zz, dcz)), 1)])
+    # tabella t(D) per l'orologio del volo
+    dd = np.geomspace(1, dcz.max(), 300)
+    dati = {
+        "versione": VERSIONE, "firma": FIRMA, "creato": time.strftime("%Y-%m-%d %H:%M"),
+        "colonne": ["cid", "z", "ra", "dec", "dc", "fa", "mu", "err", "mu_lcdm", "mu_vuoto", "mu_materia", "anno",
+                    "sondaggi", "cal", "massa", "n_curve"],
+        "sn": sn,
+        "zc": zc.round(5).tolist(), "curve": curve,
+        "gusci": gusci,
+        "orologio": {"d": dd.round(2).tolist(), "fa": np.interp(dd, dcz, tl).round(4).tolist(),
+                     "z": np.interp(dd, dcz, zz).round(4).tolist()},
+        "par": {"om": om, "om_err": ris["piatto"]["om_err"], "ol": 1 - om, "h0": h0, "h0_err": ris["h0"]["h0_err"],
+                "M": ris["h0"]["M"], "eta": ris["derivate"]["eta"], "eta_h0_planck": ris["derivate"]["eta_h0_planck"],
+                "eta_planck": ris["derivate"]["eta_planck"], "q0": ris["derivate"]["q0"],
+                "z_t": ris["derivate"]["z_transizione"], "t_t_fa": ris["derivate"]["t_transizione_fa"],
+                "w": ris["w"]["w"], "w_err": ris["w"]["w_err"],
+                "dchi2_materia": ris["solo_materia"]["delta"], "dchi2_senza_lambda": ris["senza_lambda"]["delta"],
+                "h0_planck": PUBBLICATI["h0_planck"][0], "om_planck": PUBBLICATI["om_planck"][0]},
+        "storie": {k: v for k, v in ris["storia"].items()},
+        "storie_planck": storie(PUBBLICATI["om_planck"][0], PUBBLICATI["h0_planck"][0]),
+    }
+    p = cartella / "dati_universo.js"
+    testo = json.dumps(dati, ensure_ascii=False, separators=(",", ":"))
+    p.write_text("const DATI_UNIVERSO = " + testo + ";\n", encoding="utf-8")
+    avvisa(f"pagina: {len(sn)} supernove, {p.stat().st_size // 1024} kB di dati")
+    return p, len(sn)
+
+
+def prepara_pagina(d, ris, cartella, sorgente_html, avvisa=print):
+    cartella = Path(cartella)
+    p, n = esporta_pagina(d, ris, cartella, avvisa)
+    dest = cartella / "universo.html"
+    shutil.copyfile(sorgente_html, dest)
+    return dest, n
+
+
+# ======================================================================= suono
+def suono_espansione(ris, cartella, chiave="nostro", durata=42.0, frequenza=44100, t_max=None):
+    """La velocità di espansione ȧ(t) diventa l'altezza di una nota: scende mentre la materia frena,
+    risale quando vince l'energia oscura. Un rintocco segna «oggi», uno la fine della frenata."""
+    s = ris["storia"][chiave]
+    t = np.array(s["t"])
+    v = np.array(s["adot"])
+    t_max = t_max or min(t.max(), s["oggi"] + 30.0)
+    m = t <= t_max
+    t, v = t[m], v[m]
+    n = int(durata * frequenza)
+    tt = np.linspace(t[1], t[-1], n)
+    vv = np.interp(tt, t, v)
+    # altezza: log della velocità; 0,6 ȧ0 → 220 Hz circa, 3 ȧ0 → ~800 Hz
+    lv = np.log(np.clip(vv, 0.05, 50))
+    f = 330 * np.exp(0.8 * lv)
+    f = np.clip(f, 80, 1600)
+    fase = 2 * np.pi * np.cumsum(f) / frequenza
+    seg = 0.55 * np.sin(fase) + 0.18 * np.sin(2 * fase) + 0.08 * np.sin(3 * fase)
+    # rintocchi
+    for t_evento, alt in ((s["oggi"], 1320.0), (tt[np.argmin(vv)] if np.argmin(vv) not in (0, n - 1) else None, 990.0)):
+        if t_evento is None or not (tt[0] < t_evento < tt[-1]):
+            continue
+        k = int(np.searchsorted(tt, t_evento))
+        lun = int(1.6 * frequenza)
+        x = np.arange(min(lun, n - k)) / frequenza
+        seg[k:k + len(x)] += 0.45 * np.sin(2 * np.pi * alt * x) * np.exp(-x * 2.6)
+    inv = np.minimum(1, np.minimum(np.arange(n), n - np.arange(n)) / (0.4 * frequenza))
+    seg *= inv
+    seg /= max(1e-9, np.abs(seg).max()) / 0.8
+    cartella = Path(cartella)
+    cartella.mkdir(parents=True, exist_ok=True)
+    p = cartella / f"espansione_{chiave}.wav"
+    with wave.open(str(p), "wb") as w:
+        w.setnchannels(1)
+        w.setsampwidth(2)
+        w.setframerate(frequenza)
+        w.writeframes((seg * 32767).astype("<i2").tobytes())
+    return {"wav": p.name, "durata": durata, "nome": s["nome"], "t_max": float(t_max)}
+
+
+# ======================================================================= grafici (inglese)
+NERO = "#070b1a"
+
+
+def _contorni(ax, gx, gy, chi2, colore, nome, riempi=True):
+    import matplotlib.colors as mc
+    z = np.array(chi2)
+    l1, l2 = _livelli(z)
+    if riempi:
+        base = np.array(mc.to_rgb(colore))
+        ax.contourf(gx, gy, z, levels=[np.nanmin(z) - 1, l1, l2], colors=[(*base, 0.55), (*base, 0.25)])
+    ax.contour(gx, gy, z, levels=[l1, l2], colors=[colore], linewidths=[1.4, 0.9])
+    ax.plot([], [], color=colore, lw=6, alpha=0.5, label=nome)
+
+
+def disegna_hubble(fig, d, ris, righe=None):
+    righe = righe or tabella_supernove(d, ris)
+    z = np.array([r["z"] for r in righe])
+    mu = np.array([r["mu"] for r in righe])
+    err = np.array([r["err"] for r in righe])
+    cal = np.array([r["cal"] for r in righe])
+    om, h0 = ris["piatto"]["om"], ris["h0"]["h0"]
+    gs = fig.add_gridspec(2, 1, height_ratios=[2.2, 1], hspace=0.02)
+    ax = fig.add_subplot(gs[0])
+    ax2 = fig.add_subplot(gs[1], sharex=ax)
+    zc = np.geomspace(0.001, 2.4, 300)
+    mod = {}
+    for chiave, o, l, col, nome in (("lcdm", om, 1 - om, "#d97706", f"ΛCDM fit (Ωm = {om:.3f}, ΩΛ = {1 - om:.3f})"),
+                                    ("vuoto", 0, 0, "#6b7280", "empty universe (coasting)"),
+                                    ("materia", 1, 0, "#2563eb", "matter only (Ωm = 1)")):
+        mod[chiave] = 5 * np.log10((1 + zc) * distanza_trasversa(zc, o, l) * C_KMS / h0) + 25
+        ax.plot(zc, mod[chiave], color=col, lw=1.6 if chiave == "lcdm" else 1.1, label=nome,
+                ls="-" if chiave == "lcdm" else "--", zorder=3)
+    ax.errorbar(z[~cal], mu[~cal], yerr=err[~cal], fmt="o", ms=2.2, color="#64748b", ecolor="#cbd5e1", elinewidth=0.5,
+                alpha=0.7, label=f"Pantheon+ SNe Ia ({(~cal).sum()})", zorder=2)
+    ax.errorbar(z[cal], mu[cal], yerr=err[cal], fmt="D", ms=3.4, color="#be185d", ecolor="#f9a8d4", elinewidth=0.6,
+                label=f"in Cepheid hosts ({cal.sum()})", zorder=4)
+    ax.set_xscale("log")
+    ax.set_ylabel("distance modulus μ (mag)")
+    ax.set_title(f"Hubble diagram – brighter ↑ fainter ↓ (H0 = {h0:.1f} km/s/Mpc from the Cepheid calibration)",
+                 fontsize="medium")
+    ax.legend(loc="upper left", fontsize="small")
+    ax.tick_params(labelbottom=False)
+    # residui rispetto all'universo vuoto, con medie per intervalli di log z
+    zv = 5 * np.log10((1 + z) * distanza_trasversa(z, 0, 0) * C_KMS / h0) + 25
+    res = mu - zv
+    ax2.axhline(0, color="#6b7280", ls="--", lw=1)
+    ax2.scatter(z, res, s=3, color="#94a3b8", alpha=0.45, lw=0)
+    bordi = np.geomspace(0.01, 2.3, 16)
+    zb, rb, eb = [], [], []
+    for a_, b_ in zip(bordi[:-1], bordi[1:]):
+        m = (z >= a_) & (z < b_)
+        if m.sum() >= 3:
+            wgt = 1 / err[m] ** 2
+            zb.append(np.exp(np.mean(np.log(z[m]))))
+            rb.append((wgt * res[m]).sum() / wgt.sum())
+            eb.append(max(1 / math.sqrt(wgt.sum()), res[m].std() / math.sqrt(m.sum())))
+    ax2.errorbar(zb, rb, yerr=eb, fmt="o", color="#b45309", ms=5, capsize=2, label="binned", zorder=4)
+    for chiave, col in (("lcdm", "#d97706"), ("materia", "#2563eb")):
+        ax2.plot(zc, mod[chiave] - mod["vuoto"], color=col, lw=1.4 if chiave == "lcdm" else 1.1,
+                 ls="-" if chiave == "lcdm" else "--")
+    ax2.set_ylim(-0.9, 0.6)
+    ax2.set_xlabel("redshift z")
+    ax2.set_ylabel("μ − μ(empty) (mag)")
+    ax2.text(0.012, 0.42, "farther than expected → acceleration", fontsize="small", color="#92400e")
+    ax2.text(0.012, -0.75, "matter only: closer → deceleration", fontsize="small", color="#1d4ed8")
+    ax2.invert_yaxis()
+
+
+def disegna_triangolo(fig, d, ris, mc=None):
+    ax = fig.add_subplot(111)
+    g = ris["griglia_sn"]
+    gx, gy = np.array(g["om"]), np.array(g["ol"])
+    # zone di sfondo
+    O = np.linspace(0, 1, 200)
+    ax.fill_between(O, O / 2, -0.2, color="#dbeafe", alpha=0.5, lw=0)
+    ax.text(0.80, 0.18, "decelerating", color="#1d4ed8", fontsize="small", rotation=20)
+    ax.text(0.62, 0.55, "accelerating", color="#92400e", fontsize="small", rotation=20)
+    ax.plot(O, O / 2, color="#93c5fd", lw=1)
+    ax.plot(O, 1 - O, color="#334155", lw=0.9, ls=":")
+    ax.text(0.05, 0.97, "flat", color="#334155", fontsize="small", rotation=-40)
+    # Ω_tot dalla CMB (Le note del Big Bang)
+    t, e = OMEGA_TOT_NOTE
+    ax.fill_between(O, t - e - O, t + e - O, color="#a78bfa", alpha=0.35, lw=0)
+    ax.plot([], [], color="#a78bfa", lw=6, alpha=0.6,
+            label=f"CMB peaks, Ωtot = {t:.3f} ± {e:.3f} ('Le note del Big Bang')")
+    if "griglia_desi" in ris:
+        _contorni(ax, gx, gy, ris["griglia_desi"]["chi2"], "#16a34a", "DESI DR2 BAO (this program)")
+    _contorni(ax, gx, gy, g["chi2"], "#d97706", f"Pantheon+ SNe Ia (this program)")
+    if mc is not None:
+        c = mc["catena"][len(mc["catena"]) // 4::7]
+        ax.scatter(c[:, 0], c[:, 1], s=1, color="#7c2d12", alpha=0.25, lw=0, label=f"MCMC samples ({mc['passi']})")
+    ax.plot(PUBBLICATI["om_planck"][0], 1 - PUBBLICATI["om_planck"][0], "*", color="#7c3aed", ms=11,
+            label="Planck 2018 (flat ΛCDM)")
+    ax.plot(1, 0, "s", color="#2563eb", ms=6)
+    ax.text(0.97, 0.03, "matter only", ha="right", color="#2563eb", fontsize="small")
+    ax.set_xlim(0, 1)
+    ax.set_ylim(0, 1.5)
+    ax.set_xlabel("Ωm (matter)")
+    ax.set_ylabel("ΩΛ (dark energy)")
+    ax.set_title("What is the Universe made of? 68% and 95% regions", fontsize="medium")
+    ax.legend(loc="upper right", fontsize="x-small")
+
+
+def disegna_espansione(fig, d, ris, chiavi=None):
+    ax = fig.add_subplot(121)
+    ax2 = fig.add_subplot(122)
+    st = ris["storia"]
+    oggi = st["nostro"]["oggi"]
+    for chiave, it, en, *_ , col in MODELLI:
+        if chiavi and chiave not in chiavi:
+            continue
+        s = st[chiave]
+        t = np.array(s["t"]) - s["oggi"]
+        ax.plot(t, s["a"], color=col, lw=2 if chiave == "nostro" else 1.2, label=en)
+        ax2.plot(t, s["adot"], color=col, lw=2 if chiave == "nostro" else 1.2)
+    for a in (ax, ax2):
+        a.axvline(0, color="#374151", lw=0.8, ls=":")
+        a.set_xlabel("time from today (billion years)")
+        a.set_xlim(-16, 22)
+    ax.set_ylim(0, 4)
+    ax.set_ylabel("size of the Universe a(t) (today = 1)")
+    ax.legend(loc="upper left", fontsize="x-small")
+    ax.set_title("How the Universe grows", fontsize="medium")
+    ax2.set_ylim(0, 3)
+    ax2.set_ylabel("expansion speed da/dt (today = 1)")
+    s = st["nostro"]
+    i = int(np.argmin(s["adot"]))
+    ti = s["t"][i] - s["oggi"]
+    ax2.annotate(f"slowest: {-ti:.1f} Gyr ago\n(dark energy takes over)", (ti, s["adot"][i]), (ti - 9, 2.2),
+                 arrowprops=dict(arrowstyle="->", color="#92400e"), color="#92400e", fontsize="small")
+    ax2.set_title("Braking, then accelerating", fontsize="medium")
+
+
+def disegna_w(fig, d, ris):
+    ax = fig.add_subplot(111)
+    g = ris["griglia_w"]
+    _contorni(ax, np.array(g["om"]), np.array(g["w"]), g["chi2"], "#d97706", "Pantheon+ SNe Ia, flat wCDM")
+    ax.axhline(-1, color="#7c3aed", lw=1, ls="--", label="cosmological constant (w = −1)")
+    w0, e0, _ = PUBBLICATI["w_piatto"]
+    ax.errorbar([0.309], [w0], yerr=[e0], fmt="o", color="#111827", capsize=3, label="Brout+2022 (SNe only)")
+    ax.set_xlabel("Ωm")
+    ax.set_ylabel("dark-energy equation of state w")
+    ax.set_title(f"Is dark energy constant? w = {ris['w']['w']:.2f} ± {ris['w']['w_err']:.2f}", fontsize="medium")
+    ax.legend(loc="lower right", fontsize="x-small")
+
+
+def disegna_mcmc(fig, d, ris, mc):
+    if mc is None:
+        ax = fig.add_subplot(111)
+        ax.axis("off")
+        ax.text(0.5, 0.5, "Press 'Avvia l'MCMC' to sample Ωm and ΩΛ", ha="center", va="center", fontsize="large",
+                color="#6b7280")
+        return
+    c = mc["catena"]
+    gs = fig.add_gridspec(2, 2, width_ratios=[1.4, 1])
+    a1 = fig.add_subplot(gs[0, 0])
+    a2 = fig.add_subplot(gs[1, 0], sharex=a1)
+    a3 = fig.add_subplot(gs[:, 1])
+    a1.plot(c[:, 0], lw=0.4, color="#2563eb")
+    a1.set_ylabel("Ωm")
+    a2.plot(c[:, 1], lw=0.4, color="#d97706")
+    a2.set_ylabel("ΩΛ")
+    a2.set_xlabel("step")
+    for a in (a1, a2):
+        a.axvline(len(c) // 4, color="#9ca3af", ls=":", lw=1)
+    a1.set_title(f"MCMC chain ({mc['passi']} steps, acceptance {100 * mc['accettati']:.0f} %, "
+                 f"R̂ ≤ {max(mc['rhat']):.3f})", fontsize="small")
+    q = c[len(c) // 4:, 0] / 2 - c[len(c) // 4:, 1]
+    a3.hist(q, bins=60, color="#f59e0b", alpha=0.8)
+    a3.axvline(0, color="#1d4ed8", lw=1.2)
+    a3.set_xlabel("deceleration parameter q0 = Ωm/2 − ΩΛ")
+    a3.set_title(f"q0 = {mc['q0'][0]:.2f} ± {mc['q0'][1]:.2f}\nP(accelerating) = {100 * mc['p_accelera']:.3f} %",
+                 fontsize="small")
+    a3.text(0.02, 0.95, "← accelerating", transform=a3.transAxes, color="#92400e", fontsize="small", va="top")
+
+
+# ======================================================================= poster e risultati
+def cartella_risultati():
+    c = RISULTATI / time.strftime("%Y-%m-%d_%H%M")
+    c.mkdir(parents=True, exist_ok=True)
+    return c
+
+
+def poster(d, ris, percorso, mc=None, dpi=200):
+    """Poster A2 orizzontale in inglese, fondo scuro."""
+    import matplotlib
+    from matplotlib.figure import Figure
+    from matplotlib.backends.backend_agg import FigureCanvasAgg
+    righe = tabella_supernove(d, ris)
+    stile = {"font.size": 13, "axes.facecolor": "#0b1226", "figure.facecolor": NERO, "axes.edgecolor": "#64748b",
+             "axes.labelcolor": "#e2e8f0", "xtick.color": "#cbd5e1", "ytick.color": "#cbd5e1", "text.color": "#e2e8f0",
+             "legend.facecolor": "#0f172a", "legend.edgecolor": "#334155", "legend.labelcolor": "#e2e8f0"}
+    with matplotlib.rc_context(stile):
+        fig = Figure(figsize=(23.4, 16.5))
+        FigureCanvasAgg(fig)
+        testa, corpo = fig.subfigures(2, 1, height_ratios=[0.095, 0.905])
+        for s_ in (testa, corpo):
+            s_.set_facecolor(NERO)
+        testa.text(0.03, 0.62, "The accelerating Universe", fontsize=46, weight="bold", color="#fde68a", va="center")
+        testa.text(0.03, 0.12, f"{len(righe)} type Ia supernovae from Pantheon+ (z = 0.001 – 2.26) show that the expansion "
+                   "of the Universe is speeding up", fontsize=19, color="#cbd5e1", va="center")
+        sub = corpo.subfigures(1, 2, width_ratios=[1.35, 1], wspace=0.02)
+        for s_ in sub:
+            s_.set_facecolor(NERO)
+        s0 = sub[0].subfigures(2, 1, height_ratios=[1.45, 1])
+        for s_ in s0:
+            s_.set_facecolor(NERO)
+        _poster_hubble(s0[0], righe, ris)
+        _poster_espansione(s0[1], ris)
+        s1 = sub[1].subfigures(2, 1, height_ratios=[1.25, 1])
+        for s_ in s1:
+            s_.set_facecolor(NERO)
+        _poster_triangolo(s1[0], ris, mc)
+        _poster_numeri(s1[1], ris, mc)
+        fig.text(0.985, 0.006, f"L'universo che accelera {VERSIONE} · {FIRMA} · data: Pantheon+ (Scolnic+2022, "
+                 "Brout+2022), DESI DR2 BAO, Planck 2018", ha="right", fontsize=11, color="#94a3b8")
+        fig.savefig(percorso, dpi=dpi, facecolor=NERO)
+    return percorso
+
+
+def _poster_hubble(sf, righe, ris):
+    z = np.array([r["z"] for r in righe])
+    mu = np.array([r["mu"] for r in righe])
+    om, h0 = ris["piatto"]["om"], ris["h0"]["h0"]
+    zv = 5 * np.log10((1 + z) * distanza_trasversa(z, 0, 0) * C_KMS / h0) + 25
+    ax = sf.add_axes([0.08, 0.12, 0.88, 0.76])
+    import matplotlib
+    cm = matplotlib.colormaps["plasma"]
+    ax.scatter(z, mu - zv, c=np.log10(z), cmap=cm, s=9, alpha=0.75, lw=0, vmin=-3, vmax=0.4)
+    zc = np.geomspace(0.002, 2.4, 300)
+    vu = 5 * np.log10((1 + zc) * distanza_trasversa(zc, 0, 0) * C_KMS / h0) + 25
+    for o, l, col, nome, lw in ((om, 1 - om, "#fbbf24", f"our Universe: {100 * om:.0f}% matter, {100 * (1 - om):.0f}% dark energy", 3.2),
+                                (1, 0, "#60a5fa", "matter only: would be decelerating", 2),
+                                (0, 0, "#94a3b8", "empty: coasting", 1.5)):
+        y = 5 * np.log10((1 + zc) * distanza_trasversa(zc, o, l) * C_KMS / h0) + 25 - vu
+        ax.plot(zc, y, color=col, lw=lw, label=nome)
+    ax.set_xscale("log")
+    ax.set_ylim(0.75, -0.95)
+    ax.set_xlim(0.008, 2.5)
+    ax.set_xlabel("redshift z  (how much the light has been stretched)", fontsize=15)
+    ax.set_ylabel("Δ distance modulus (mag)\n↓ fainter = farther", fontsize=15)
+    ax.legend(loc="lower left", fontsize=14)
+    ax.set_title("Distant supernovae are fainter than any decelerating universe allows", fontsize=20, color="#fde68a",
+                 loc="left")
+
+
+def _poster_espansione(sf, ris):
+    ax = sf.add_axes([0.08, 0.17, 0.88, 0.7])
+    st = ris["storia"]
+    for chiave, it, en, *_, col in MODELLI:
+        s = st[chiave]
+        ax.plot(np.array(s["t"]) - s["oggi"], s["a"], color=col, lw=3.4 if chiave == "nostro" else 1.8,
+                label=en, alpha=1 if chiave == "nostro" else 0.85)
+    ax.axvline(0, color="#e2e8f0", lw=1, ls=":")
+    ax.text(0.3, 3.55, "today", color="#e2e8f0", fontsize=13)
+    tt = -ris["derivate"]["t_transizione_fa"]
+    ax.axvline(tt, color="#fbbf24", lw=1, ls="--")
+    ax.text(tt + 0.3, 2.3, f"acceleration starts\n{-tt:.1f} Gyr ago", color="#fbbf24", fontsize=12, ha="left", va="top")
+    oggi = ris["storia"]["nostro"]["oggi"]
+    ax.text(-oggi, 0.12, " Big Bang\n " + f"{oggi:.1f} Gyr ago", color="#fde68a", fontsize=11, va="bottom")
+    ax.set_xlim(-15, 20)
+    ax.set_ylim(0, 3.8)
+    ax.set_xlabel("billion years from today", fontsize=15)
+    ax.set_ylabel("size of the Universe a(t)", fontsize=15)
+    ax.legend(loc="upper left", fontsize=12)
+    ax.set_title("The history of cosmic expansion", fontsize=20, color="#fde68a", loc="left")
+
+
+def _poster_triangolo(sf, ris, mc):
+    ax = sf.add_axes([0.13, 0.12, 0.82, 0.78])
+    g = ris["griglia_sn"]
+    gx, gy = np.array(g["om"]), np.array(g["ol"])
+    O = np.linspace(0, 1, 200)
+    ax.fill_between(O, O / 2, -0.2, color="#1e3a8a", alpha=0.35, lw=0)
+    ax.text(0.75, 0.2, "decelerating", color="#93c5fd", fontsize=14, rotation=17)
+    ax.text(0.55, 0.62, "accelerating", color="#fde68a", fontsize=14, rotation=17)
+    t, e = OMEGA_TOT_NOTE
+    ax.fill_between(O, t - e - O, t + e - O, color="#a78bfa", alpha=0.35, lw=0)
+    ax.plot([], [], color="#a78bfa", lw=8, alpha=0.6, label="CMB peaks (Le note del Big Bang)")
+    if "griglia_desi" in ris:
+        _contorni(ax, gx, gy, ris["griglia_desi"]["chi2"], "#4ade80", "DESI DR2 BAO")
+    _contorni(ax, gx, gy, g["chi2"], "#f59e0b", "Pantheon+ supernovae")
+    ax.plot(PUBBLICATI["om_planck"][0], 1 - PUBBLICATI["om_planck"][0], "*", color="#f0abfc", ms=18, label="Planck 2018")
+    ax.set_xlim(0, 1)
+    ax.set_ylim(0, 1.5)
+    ax.set_xlabel("Ωm  matter", fontsize=15)
+    ax.set_ylabel("ΩΛ  dark energy", fontsize=15)
+    ax.legend(loc="upper right", fontsize=12)
+    ax.set_title("Three independent probes, one Universe", fontsize=20, color="#fde68a", loc="left")
+
+
+def _poster_numeri(sf, ris, mc):
+    p, h, der = ris["piatto"], ris["h0"], ris["derivate"]
+    voci = [
+        (f"{100 * p['ol']:.0f} %", "dark energy", f"ΩΛ = {p['ol']:.3f} ± {p['om_err']:.3f} (flat ΛCDM)"),
+        (f"{h['h0']:.1f}", "km/s/Mpc", f"H0 = {h['h0']:.1f} ± {h['h0_err']:.1f}  ·  Planck: 67.4 ± 0.5 (Hubble tension)"),
+        (f"{der['t_transizione_fa']:.1f}", "billion years ago", f"the expansion began to accelerate (z = {der['z_transizione']:.2f})"),
+        (f"{math.sqrt(max(ris['senza_lambda']['delta'], 0)):.0f} σ", "without dark energy",
+         f"no universe without dark energy fits (Δχ² = {ris['senza_lambda']['delta']:.0f})"),
+        (f"{ris['w']['w']:.2f}", "w of dark energy", f"± {ris['w']['w_err']:.2f}: consistent with a cosmological constant (−1)"),
+    ]
+    for k, (gr, un, sp) in enumerate(voci):
+        y = 0.93 - k * 0.178
+        sf.text(0.06, y, gr, fontsize=36, weight="bold", color="#fde68a", va="top")
+        sf.text(0.36, y - 0.005, un, fontsize=18, color="#f8fafc", va="top")
+        sf.text(0.36, y - 0.07, sp, fontsize=12.5, color="#94a3b8", va="top")
+
+
+def salva_risultati(d, ris, cartella, mc=None):
+    import matplotlib
+    from matplotlib.figure import Figure
+    from matplotlib.backends.backend_pdf import PdfPages
+    from matplotlib.backends.backend_agg import FigureCanvasAgg
+    cartella = Path(cartella)
+    cartella.mkdir(parents=True, exist_ok=True)
+    file = []
+    p_poster = cartella / "accelerating_universe_poster.png"
+    poster(d, ris, p_poster, mc)
+    file.append(p_poster)
+    pdf_p = cartella / "accelerating_universe.pdf"
+    righe = tabella_supernove(d, ris)
+    pagine = [("hubble_diagram", lambda f: disegna_hubble(f, d, ris, righe)),
+              ("omega_m_omega_lambda", lambda f: disegna_triangolo(f, d, ris, mc)),
+              ("expansion_history", lambda f: disegna_espansione(f, d, ris)),
+              ("dark_energy_w", lambda f: disegna_w(f, d, ris))]
+    if mc is not None:
+        pagine.append(("mcmc", lambda f: disegna_mcmc(f, d, ris, mc)))
+    with matplotlib.rc_context({"font.size": 9}):
+        with PdfPages(pdf_p) as pdf:
+            fig = Figure(figsize=(11.7, 8.3))
+            FigureCanvasAgg(fig)
+            testo = ("The accelerating Universe – results\n\n" + testo_risultati(d, ris, "en", mc) + "\n\nData:\n" +
+                     "\n".join("• " + f for f in FONTI))
+            fig.text(0.05, 0.95, testo, va="top", ha="left", fontsize=9.5, wrap=True)
+            fig.text(0.995, 0.003, f"L'universo che accelera {VERSIONE} · {FIRMA}", ha="right", va="bottom", fontsize=6,
+                     color="#6b7280")
+            pdf.savefig(fig)
+            for nome, funz in pagine:
+                fig = Figure(figsize=(11.7, 7.6), layout="constrained")
+                FigureCanvasAgg(fig)
+                fig.get_layout_engine().set(rect=(0, 0.025, 1, 0.975))
+                funz(fig)
+                fig.text(0.995, 0.003, f"L'universo che accelera {VERSIONE} · {FIRMA}", ha="right", va="bottom",
+                         fontsize=6, color="#6b7280")
+                pdf.savefig(fig)
+                png = cartella / f"{nome}.png"
+                fig.savefig(png, dpi=150)
+                file.append(png)
+    file.insert(0, pdf_p)
+    # tabella delle supernove
+    p_csv = cartella / "pantheon_plus_supernovae.csv"
+    with open(p_csv, "w", newline="", encoding="utf-8") as f:
+        w = csv.writer(f)
+        w.writerow(["name", "z_HD", "ra_deg", "dec_deg", "mu_mag", "mu_err_mag", "mu_LCDM_fit", "mu_empty", "mu_matter_only",
+                    "comoving_distance_Mpc", "lookback_time_Gyr", "peak_year", "surveys", "cepheid_host", "n_lightcurves"])
+        for r in righe:
+            w.writerow([r["cid"], f"{r['z']:.5f}", f"{r['ra']:.5f}", f"{r['dec']:.5f}", f"{r['mu']:.4f}", f"{r['err']:.4f}",
+                        f"{r['mu_lcdm']:.4f}", f"{r['mu_vuoto']:.4f}", f"{r['mu_materia']:.4f}", f"{r['dc_mpc']:.2f}",
+                        f"{r['tempo_fa']:.4f}", f"{r['anno']:.2f}", "/".join(r["sondaggi"]), int(r["cal"]), r["n_curve"]])
+    file.append(p_csv)
+    # parametri in JSON
+    pj = cartella / "results.json"
+    uscita = {k: v for k, v in ris.items() if k not in ("griglia_sn", "griglia_desi", "griglia_w", "storia")}
+    uscita["piatto"] = {k: v for k, v in ris["piatto"].items() if k != "scansione"}
+    if mc is not None:
+        uscita["mcmc"] = {k: v for k, v in mc.items() if k != "catena"}
+    uscita["published"] = PUBBLICATI
+    pj.write_text(json.dumps(uscita, indent=1, ensure_ascii=False, default=float), encoding="utf-8")
+    file.append(pj)
+    return file
+
+
+# ======================================================================= autotest del motore
+def autotest_motore(d=None, ris=None, stampa=print):
+    """Senza dati: prove di cosmologia note. Con i dati veri: confronto con i valori pubblicati."""
+    prove = []
+
+    def prova(nome, ok, nota=""):
+        prove.append(ok)
+        stampa(f"  {'OK  ' if ok else 'NO  '} {nome}" + (f"  – {nota}" if nota else ""))
+
+    # Einstein-de Sitter: D_M = 2(1 - 1/sqrt(1+z)); età = 2/3 / H0
+    z = np.array([0.5, 1.0, 2.0])
+    dm = distanza_trasversa(z, 1.0, 0.0)
+    prova("distanza universo di sola materia", np.allclose(dm, 2 * (1 - 1 / np.sqrt(1 + z)), rtol=1e-4))
+    prova("distanza universo vuoto", np.allclose(distanza_trasversa(z, 0, 0), z * (2 + z) / (2 * (1 + z)), rtol=1e-4))
+    e = eta_universo(1.0, 0.0, 70.0)
+    prova("età universo di sola materia", abs(e - 2 / 3 * GYR / 70) < 0.01, f"{e:.3f} Gyr")
+    ep = eta_universo(0.315, 0.685, 67.4)
+    prova("età con i parametri di Planck", abs(ep - 13.8) < 0.1, f"{ep:.2f} Gyr (Planck 13,80)")
+    s = storia(1.0, 0.0, 70.0)
+    prova("a(t) di sola materia: oggi a 2/3 dell'età di Hubble", abs(s["oggi"] - 2 / 3 * GYR / 70) < 0.05,
+          f"{s['oggi']:.2f} Gyr")
+    sc = storia(3.0, 0.0, 70.0)
+    vita = math.pi * 3.0 / (2.0 ** 1.5) * GYR / 70       # durata esatta di un universo chiuso di sola materia
+    prova("universo con molta materia si richiude", sc["adot"][-1] < 0 and abs(sc["t"][-1] - vita) < 0.3,
+          f"fine a {sc['t'][-1]:.1f} Gyr (esatto {vita:.1f})")
+    prova("redshift di transizione (Ω_m 0,3)", abs(redshift_transizione(0.3, 0.7) - 0.671) < 0.002)
+    if d is not None and ris is not None:
+        p = ris["piatto"]
+        prova("Ω_m universo piatto come Brout 2022", abs(p["om"] - 0.334) < 0.01, f"{p['om']:.3f} ± {p['om_err']:.3f}")
+        prova("H0 con le Cefeidi come Brout 2022", abs(ris["h0"]["h0"] - 73.5) < 0.6,
+              f"{ris['h0']['h0']:.2f} ± {ris['h0']['h0_err']:.2f}")
+        prova("w come Brout 2022", abs(ris["w"]["w"] - (-0.90)) < 0.07, f"{ris['w']['w']:.2f} ± {ris['w']['w_err']:.2f}")
+        prova("universo senza energia oscura escluso (> 5 σ)", ris["senza_lambda"]["delta"] > 25,
+              f"Δχ² = {ris['senza_lambda']['delta']:.0f}")
+        prova("accelerazione oggi", ris["derivate"]["q0"] < -0.3, f"q0 = {ris['derivate']['q0']:.2f}")
+        if "desi_piatto" in ris:
+            prova("DESI DR2 Ω_m piatto (pubblicato 0,2975 ± 0,0086)", abs(ris["desi_piatto"]["om"] - 0.2975) < 0.02,
+                  f"{ris['desi_piatto']['om']:.3f} ± {ris['desi_piatto']['om_err']:.3f}")
+    return sum(prove), len(prove)

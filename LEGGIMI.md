@@ -1,0 +1,33 @@
+# L'universo che accelera 1.0
+
+Le supernove di tipo Ia del catalogo Pantheon+ e l'energia oscura: rifare con dati veri la scoperta del Nobel 2011, vederla e ascoltarla.
+© 2026 Edoardo Battistel · licenza BSD-3
+
+## Cosa fa
+- **Il viaggio tra le supernove** (pagina WebGL): 1543 supernove nella loro posizione vera nel cielo e alla loro distanza (calcolata con i parametri misurati), colorate dall'azzurro (vicine) al rosso (luce partita quasi 10 miliardi di anni fa). Si parte dalla Via Lattea e si vola verso l'esterno: un guscio dorato segna fin dove si è arrivati nel tempo e le supernove si accendono quando le raggiunge; cerchi dei «miliardi di anni fa»; orologio; diagramma di Hubble in piccolo che mostra quanto sono deboli; clic su una supernova = scheda (redshift, quando è partita la luce, anno, sondaggi, quanto è più debole che in un universo di sola materia, immagine Legacy Survey DR10 o DSS2 se c'è rete).
+- **L'universo che si gonfia** (stessa pagina): una finestra di galassie che si allontanano seguendo a(t) dal Big Bang a 30 miliardi di anni nel futuro, accanto a un universo «sbagliato» (solo materia, molta materia che si richiude nel Big Crunch, universo vuoto); grafico a(t), fasi «frena / accelera», righello delle distanze, H₀ delle supernove o di Planck, suono che segue la velocità di espansione.
+- **Calcoli** (con la matrice di covarianza intera STAT+SYS): ΛCDM piatto, Ω_m–Ω_Λ liberi, w libero, H₀ con le Cefeidi, BAO di DESI DR2 sulla stessa griglia, MCMC con numpy, età dell'universo, inizio dell'accelerazione, storia a(t). **Sui dati veri: Ω_m = 0,332 ± 0,018 (Brout+2022: 0,334 ± 0,018), H₀ = 73,5 ± 1,0 (73,5 ± 1,1), w = −0,91 ± 0,15 (−0,90 ± 0,14), DESI Ω_m = 0,298 ± 0,008 (0,2975 ± 0,0086).**
+- **Ascolta l'espansione**: un suono (WAV, 42 s) in cui la nota segue la velocità di espansione: scende finché la materia frena, risale quando vince l'energia oscura.
+- **Poster** in inglese (PNG 4680 × 3300, A2 a 200 dpi), PDF con tutti i grafici, CSV delle supernove, JSON dei risultati.
+- Pagina: trascina = gira, rotella o frecce su/giù = avvicinarsi, frecce sinistra/destra = spostarsi di lato, doppio clic = torna al centro, spazio = pausa, H = nasconde i riquadri, 1/2 = le due sezioni. `universo.html?modo=salvaschermo` = senza riquadri, le due sezioni si alternano.
+
+## Uso
+    python3 energia_oscura.py                 finestra
+    python3 energia_oscura.py --autotest      prove dei calcoli e della finestra
+    python3 energia_oscura.py --viaggio       solo la pagina (senza finestra)
+    python3 energia_oscura.py --gonfia        la pagina aperta sull'universo che si gonfia
+    python3 energia_oscura.py --salvaschermo  a tutto schermo
+    python3 energia_oscura.py --poster        poster + PDF + CSV + JSON (senza finestra)
+    bash crea_eseguibile_ubuntu.sh            autotest, compilazione, installazione (menu e Scrivania)
+
+I dati sono in `~/Scrivania/Astronomia/Energia_oscura/` (`pantheon_plus/`, `confronti/desi_dr2/`): li ha scaricati la prova di rete
+(`../prova_rete/prova_rete_energia_oscura.py`); se mancano il programma li scarica da GitHub. La covarianza letta una volta va in
+`cache/covarianza.npy`. Risultati in `~/Scrivania/Astronomia/Energia_oscura/Risultati/<data>/`, la pagina in `…/Energia_oscura/pagina/`.
+Solo numpy, matplotlib e Pillow (niente astropy né scipy).
+
+## Dati (da citare)
+- Pantheon+: Scolnic et al. 2022, ApJ 938, 113; Brout et al. 2022, ApJ 938, 110 – github.com/PantheonPlusSH0ES/DataRelease
+- Distanze delle Cefeidi SH0ES: Riess et al. 2022, ApJL 934, L7
+- DESI DR2 BAO: DESI Collaboration 2025 (file gaussiani di github.com/CobayaSampler/bao_data)
+- Planck 2018 VI: Planck Collaboration 2020, A&A 641, A6
+- Immagini: DESI Legacy Imaging Surveys DR10; DSS2 tramite SkyView

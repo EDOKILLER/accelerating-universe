@@ -1,0 +1,76 @@
+=== AUTOTEST L'universo che accelera 1.0 – 08/12/2026 12:29:56
+Python 3.14.4, numpy 2.3.5, matplotlib 3.10.7+dfsg1
+--- 1. Calcoli di cosmologia (senza dati)
+  OK   distanza universo di sola materia
+  OK   distanza universo vuoto
+  OK   età universo di sola materia  – 9.312 Gyr
+  OK   età con i parametri di Planck  – 13.80 Gyr (Planck 13,80)
+  OK   a(t) di sola materia: oggi a 2/3 dell'età di Hubble  – 9.31 Gyr
+  OK   universo con molta materia si richiude  – fine a 46.5 Gyr (esatto 46.5)
+  OK   redshift di transizione (Ω_m 0,3)
+--- 2. Finestra e dati veri
+   · carico i dati da /home/edo/Scrivania/Astronomia/Energia_oscura…
+   · leggo Pantheon+…
+   · leggo la matrice di covarianza (1701 × 1701)…
+   · dati pronti: 1701 curve di luce di 1543 supernove, z 0.0012–2.26, 77 con le Cefeidi, DESI BAO
+   · 1/6 universo piatto con energia oscura (ΛCDM)…
+   · 2/6 costante di Hubble con le Cefeidi…
+   · 3/6 Ω_m e Ω_Λ liberi (griglia)…
+   · 4/6 BAO di DESI…
+   · 5/6 energia oscura con w libero…
+   · 6/6 età dell'universo e storia dell'espansione…
+   · calcoli finiti in 61 s
+   · pronto: 1701 curve di luce di 1543 supernove, z 0.0012–2.26, 77 con le Cefeidi, DESI BAO
+  OK   distanza universo di sola materia
+  OK   distanza universo vuoto
+  OK   età universo di sola materia  – 9.312 Gyr
+  OK   età con i parametri di Planck  – 13.80 Gyr (Planck 13,80)
+  OK   a(t) di sola materia: oggi a 2/3 dell'età di Hubble  – 9.31 Gyr
+  OK   universo con molta materia si richiude  – fine a 46.5 Gyr (esatto 46.5)
+  OK   redshift di transizione (Ω_m 0,3)
+  OK   Ω_m universo piatto come Brout 2022  – 0.332 ± 0.018
+  OK   H0 con le Cefeidi come Brout 2022  – 73.52 ± 1.02
+  OK   w come Brout 2022  – -0.91 ± 0.15
+  OK   universo senza energia oscura escluso (> 5 σ)  – Δχ² = 49
+  OK   accelerazione oggi  – q0 = -0.50
+  OK   DESI DR2 Ω_m piatto (pubblicato 0,2975 ± 0,0086)  – 0.298 ± 0.008
+Supernove usate: 1590 curve di luce con z > 0,01 (covarianza completa STAT+SYS)
+Universo piatto: Ω_m = 0,332 ± 0,018, Ω_Λ = 0,668  (Brout 2022: 0,334 ± 0,018)
+Senza energia oscura il miglior universo (Ω_m = 0,00) va peggio: Δχ² = 49 (~7 σ); solo materia Δχ² = 698
+Ω_m e Ω_Λ liberi: Ω_m = 0,29 ± 0,05, Ω_Λ = 0,61 ± 0,08; probabilità che l'espansione acceleri oggi: oltre il 99,99 %
+H₀ con le Cefeidi (77 calibratori): 73,52 ± 1,02 km/s/Mpc (Brout 2022: 73,5 ± 1,1; Planck: 67,4 ± 0,5)
+Energia oscura con w libero: w = -0,91 ± 0,15 (Brout 2022: −0,90 ± 0,14; costante cosmologica: −1)
+Parametro di decelerazione oggi q₀ = -0,50 (negativo = accelera); l'accelerazione è cominciata a z = 0,59, 5,3 miliardi di anni fa
+Età dell'universo: 12,46 miliardi di anni con H₀ = 73,5; 13,59 con H₀ di Planck; Planck da solo 13,80
+BAO di DESI DR2 (universo piatto): Ω_m = 0,298 ± 0,008; supernove + DESI: curvatura Ω_K = 0,05
+   · MCMC con 3000 passi…
+   · MCMC: 1000/3000 passi, accettati 36 % (10 s alla fine)
+   · MCMC: 2000/3000 passi, accettati 38 % (5 s alla fine)
+   · MCMC finito: 3000 passi, Ω_m = 0.297 ± 0.053, Ω_Λ = 0.611 ± 0.079
+   · preparo il suono dell'espansione…
+   · suono pronto: 42 s dal Big Bang a 42 miliardi di anni
+   · salvo poster, PDF, CSV e JSON…
+   · salvati 9 file in 2026-12-08_1231
+   · pagina: 1543 supernove, 336 kB di dati
+   · pagina pronta: 1543 supernove in universo.html
+/home/edo/Claude/Astropy/programma_energia_oscura/versione_1.0/finestra_comune.py:1279: UserWarning: Attempt to set non-positive xlim on a log-scaled axis will be ignored.
+  self.figura.clf()
+/usr/lib/python3.14/tkinter/__init__.py:879: UserWarning: constrained_layout not applied because axes sizes collapsed to zero.  Try making figure larger or Axes decorations smaller.
+  func(*args, **kw)
+--- 3. Controllo della finestra (libreria comune)
+  scala 100 %: finestra 2704×1456 pixel, riga 49 px, dpi grafici 250
+  scala 150 %: finestra 2704×1456 pixel, riga 73 px, dpi grafici 372
+  scala 200 %: finestra 2704×1456 pixel, riga 96 px, dpi grafici 490
+  1828 controlli della finestra, 0 problemi
+--- RIASSUNTO
+  OK   cosmologia di prova  – 7/7
+  OK   dati caricati  – 1701 curve di luce di 1543 supernove, z 0.0012–2.26, 77 con le Cefeidi, DESI BAO
+  OK   calcoli sui dati veri come la letteratura  – 13/13
+  OK   tutti i grafici disegnati
+  OK   MCMC (3000 passi)  – Ω_m 0.30, Ω_Λ 0.61, accettati 38 %
+  OK   suono dell'espansione  – 3617 kB
+  OK   poster, PDF, CSV, JSON  – poster 1116 kB
+  OK   pagina WebGL  – 336 kB
+  OK   finestra  – 1828 controlli, 0 problemi
+  OK   nessun errore nella finestra
+10/10 – AUTOTEST SUPERATO
