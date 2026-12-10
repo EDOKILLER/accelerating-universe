@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
 """
-L'universo che accelera 1.2 – le supernove di Pantheon+ e l'energia oscura: vederla, ascoltarla, misurarla
+L'universo che accelera 1.3 – le supernove di Pantheon+ e l'energia oscura: vederla, ascoltarla, misurarla
 © 2026 Edoardo Battistel · licenza BSD-3
 
 Finestra costruita con la libreria comune finestra_comune.py 1.1.
@@ -13,6 +13,8 @@ Uso:
     python3 energia_oscura.py --gonfia         apre direttamente «L'universo che si gonfia»
     python3 energia_oscura.py --salvaschermo   viaggio e universo che si gonfia a tutto schermo, senza riquadri
     python3 energia_oscura.py --poster         poster + PDF + CSV + JSON, senza finestra
+    python3 energia_oscura.py --video          video MP4 di 60 s con il suono (--lingua en per l'inglese)
+    python3 energia_oscura.py --sfondo         pagina unica per lo sfondo animato (Lively, Hidamari)
     (con --dati CARTELLA per usare un'altra cartella dei dati)
 """
 import argparse
@@ -29,7 +31,9 @@ import motore_eo as me
 VERSIONE = me.VERSIONE
 NOME = "L'universo che accelera"
 PASSI_MCMC = ["10000", "20000", "50000", "100000"]
-BASE = dict(passi_mcmc="20000", cartella_dati="")
+LINGUE_VIDEO = {"Italiano": "it", "English": "en"}
+BASE = dict(passi_mcmc="20000", cartella_dati="", lingua_video="Italiano")
+SFONDO = Path.home() / "Immagini" / "Universo_sfondo"
 
 NOTE = (
     ("La scoperta", "Nel 1998 due gruppi di astronomi (Perlmutter; Schmidt e Riess) misurarono la luce di supernove di "
@@ -85,6 +89,10 @@ class Programma:
         self.lavoro_salva = None
         self.lavoro_pagina = None
         self.lavoro_suono = None
+        self.lavoro_video = None
+        self.lavoro_sfondo = None
+        self.ultimo_video = None
+        self.ultimo_sfondo = None
         self._costruisci()
         f.alla_chiusura(self.chiudendo)
         f.radice.after(200, lambda: self.carica(rete=not autotest))
@@ -113,6 +121,16 @@ class Programma:
         self.b_ascolta = riga_a.pulsante("Ascolta l'espansione", self.ascolta)
         self.b_ferma = riga_a.pulsante("Ferma", self.ferma_suono)
         col.aggiungi(riga_a)
+        lv = self.imp.get("lingua_video") if self.imp.get("lingua_video") in LINGUE_VIDEO else BASE["lingua_video"]
+        self.t_lingua = col.aggiungi(fc.RigaTendina(i, "Lingua del video", list(LINGUE_VIDEO), tk.StringVar(f.radice, value=lv),
+                                                    comando=lambda v: self.imp.imposta("lingua_video", v)))
+        riga_v = fc.RigaPulsanti(i)
+        self.b_video = riga_v.pulsante("Crea il video (MP4)", self.crea_video)
+        self.b_ferma_video = riga_v.pulsante("Ferma il video", self.ferma_video)
+        col.aggiungi(riga_v)
+        riga_s = fc.RigaPulsanti(i)
+        self.b_sfondo = riga_s.pulsante("Sfondo animato…", self.crea_sfondo)
+        col.aggiungi(riga_s)
         passi = self.imp.get("passi_mcmc") if self.imp.get("passi_mcmc") in PASSI_MCMC else BASE["passi_mcmc"]
         self.t_passi = col.aggiungi(fc.RigaTendina(i, "Passi dell'MCMC", PASSI_MCMC, tk.StringVar(f.radice, value=passi),
                                                    comando=lambda v: self.imp.imposta("passi_mcmc", v)))
@@ -155,8 +173,9 @@ class Programma:
         self.b_viaggio2 = b.pulsante("Apri il viaggio", lambda: self.apri_pagina("viaggio"))
         b.pulsante("Apri la cartella dei risultati", self.apri_cartella)
         b.pulsante("Esci", f.chiudi)
-        self.da_accendere = [self.b_viaggio, self.b_gonfia, self.b_viaggio2, self.b_salva, self.b_ascolta, self.b_mcmc]
-        for w in self.da_accendere + [self.b_ferma_mcmc]:
+        self.da_accendere = [self.b_viaggio, self.b_gonfia, self.b_viaggio2, self.b_salva, self.b_ascolta, self.b_mcmc,
+                             self.b_video, self.b_sfondo]
+        for w in self.da_accendere + [self.b_ferma_mcmc, self.b_ferma_video]:
             w.state(["disabled"])
 
     def _scrivi_testo(self):
@@ -323,8 +342,62 @@ class Programma:
 
     def chiudendo(self):
         self.ferma_suono()
-        if self.lavoro_mcmc is not None:
-            self.lavoro_mcmc.ferma()
+        for lav in (self.lavoro_mcmc, self.lavoro_video):
+            if lav is not None:
+                lav.ferma()
+
+    # ------------------------------------------------------------------ video e sfondo animato (1.3)
+    def crea_video(self, secondi=60, fps=25):
+        if self.ris is None:
+            return
+        lingua = LINGUE_VIDEO.get(self.t_lingua.get(), "it")
+        self.cartella = me.cartella_risultati()
+        dest = self.cartella / ("universo_che_accelera.mp4" if lingua == "it" else "accelerating_universe.mp4")
+        ris, env = self.ris, self.fc.ambiente_esterno()
+        self.b_ferma_video.state(["!disabled"])
+
+        def fine(p):
+            self.ultimo_video = p
+            self.b_ferma_video.state(["disabled"])
+            self.avvisa(f"video pronto: {p.name} ({p.stat().st_size / 1e6:.1f} MB)")
+            if not self.autotest:
+                self.f.messaggio("Video pronto", f"Ho salvato il video (1920 × 1080, {secondi} s, con il suono):\n{p}")
+                self.fc.apri_con_sistema(p)
+
+        def errore(t):
+            self.b_ferma_video.state(["disabled"])
+            if "video interrotto" in t:
+                self.avvisa("video fermato")
+            else:
+                self._errore("Video non creato", t)
+        self.avvisa(f"creo il video ({secondi} s, {secondi * fps} fotogrammi): ci vuole qualche minuto…")
+        self.lavoro_video = self.fc.Lavoro(self.f, lambda avvisa, fermo: me.video(ris, dest, secondi, fps, lingua, avvisa, fermo, env),
+                                           al_termine=fine, al_errore=errore, al_messaggio=self.avvisa,
+                                           pulsanti=[self.b_video, self.b_aggiorna, self.b_cartella_dati])
+
+    def ferma_video(self):
+        if self.lavoro_video is not None and self.lavoro_video.attivo:
+            self.lavoro_video.ferma()
+            self.avvisa("fermo il video…")
+
+    def crea_sfondo(self, cartella=None):
+        if self.ris is None:
+            return
+        cartella = Path(cartella) if cartella else SFONDO
+        d, ris = self.d, self.ris
+
+        def fine(p):
+            self.ultimo_sfondo = p
+            self.avvisa(f"sfondo animato pronto: {p.name}")
+            if not self.autotest:
+                self.f.messaggio("Sfondo animato",
+                                 f"Ho preparato la pagina per lo sfondo animato del desktop:\n{p}\n\n"
+                                 "Ubuntu: in Hidamari scegli «Pagina web» e questo file. Windows: in Lively Wallpaper "
+                                 "(da scaricare da GitHub, non dal Microsoft Store) trascina il file nella finestra. "
+                                 "Le due scene si alternano da sole, senza riquadri.")
+        self.lavoro_sfondo = self.fc.Lavoro(self.f, lambda avvisa, fermo: me.esporta_sfondo(d, ris, cartella, risorsa("universo.html"), avvisa),
+                                            al_termine=fine, al_errore=lambda t: self._errore("Sfondo non preparato", t),
+                                            al_messaggio=self.avvisa, pulsanti=[self.b_sfondo])
 
     # ------------------------------------------------------------------ pagina e salvataggi
     def apri_pagina(self, sezione="viaggio", apri=True):
@@ -416,6 +489,12 @@ def senza_finestra(args):
     if args.poster:
         for p in me.salva_risultati(d, ris, me.cartella_risultati()):
             print("salvato:", p)
+    if args.video:
+        p = me.video(ris, me.cartella_risultati() / ("universo_che_accelera.mp4" if args.lingua == "it" else "accelerating_universe.mp4"),
+                     lingua=args.lingua, fps=25, avvisa=print)
+        print("video:", p)
+    if args.sfondo:
+        print("sfondo animato:", me.esporta_sfondo(d, ris, SFONDO, risorsa("universo.html"), print))
     if args.viaggio or args.gonfia or args.salvaschermo:
         pagina, n = me.prepara_pagina(d, ris, me.DATI / "pagina", risorsa("universo.html"))
         print(f"pagina: {pagina} ({n} supernove)")
@@ -490,6 +569,20 @@ def autotest(scala=None, cartella_dati=None):
         esiti.append(("pagina WebGL", bool(js) and js.exists() and js.stat().st_size > 200_000 and
                       "DATI_UNIVERSO" in js.read_text("utf-8")[:100] and p.pagina.exists(),
                       f"{js.stat().st_size // 1024} kB" if js and js.exists() else ""))
+        # video corto (4 s) e sfondo animato
+        p.t_lingua.set("English")
+        p.crea_video(secondi=4, fps=10)
+        attendi(lambda: p.lavoro_video is not None and not p.lavoro_video.attivo, 300, "video")
+        v = p.ultimo_video
+        esiti.append(("video MP4 (prova di 4 s, inglese)", bool(v) and v.exists() and v.stat().st_size > 100_000 and
+                      v.name == "accelerating_universe.mp4", f"{v.stat().st_size // 1024} kB" if v and v.exists() else ""))
+        p.t_lingua.set(BASE["lingua_video"])
+        p.crea_sfondo(cartella=temp / "sfondo")
+        attendi(lambda: p.lavoro_sfondo is not None and not p.lavoro_sfondo.attivo, 120, "sfondo")
+        sf = p.ultimo_sfondo
+        testo_sf = sf.read_text("utf-8") if sf and sf.exists() else ""
+        esiti.append(("sfondo animato (file unico)", "MODO_FORZATO" in testo_sf and "const DATI_UNIVERSO" in testo_sf and
+                      'src="dati_universo.js"' not in testo_sf, f"{len(testo_sf) // 1024} kB"))
         print("--- 3. Controllo della finestra (libreria comune)")
         p.schede.select(p.schede.tabs()[0])
         fc.aspetta(r, 0.5)
@@ -526,6 +619,9 @@ def main():
     ap.add_argument("--gonfia", action="store_true", help="apre «L'universo che si gonfia», senza finestra")
     ap.add_argument("--salvaschermo", action="store_true", help="a tutto schermo senza riquadri")
     ap.add_argument("--poster", action="store_true", help="poster + PDF + CSV + JSON, senza finestra")
+    ap.add_argument("--video", action="store_true", help="video MP4 di 60 s con il suono, senza finestra")
+    ap.add_argument("--lingua", choices=("it", "en"), default="it", help="lingua del video")
+    ap.add_argument("--sfondo", action="store_true", help="pagina unica per lo sfondo animato, senza finestra")
     ap.add_argument("--dati", help="cartella dei dati (predefinita ~/Scrivania/Astronomia/Energia_oscura)")
     args = ap.parse_args()
     scala = args.scala / 100 if args.scala else None
@@ -536,7 +632,7 @@ def main():
             traceback.print_exc()
             print("AUTOTEST NON SUPERATO (eccezione)")
             return 1
-    if args.viaggio or args.gonfia or args.poster or args.salvaschermo:
+    if args.viaggio or args.gonfia or args.poster or args.salvaschermo or args.video or args.sfondo:
         return senza_finestra(args)
     Programma(scala=scala, cartella_dati=args.dati).avvia()
     return 0

@@ -1,4 +1,6 @@
-# L'universo che accelera 1.2
+# L'universo che accelera 1.3
+
+**Novità della 1.3:** «Crea il video (MP4)»: 60 secondi in 1920 × 1080 dal Big Bang a 20 miliardi di anni nel futuro, il nostro universo accanto a uno di sola materia, il grafico a(t), l'orologio, le fasi «frena / accelera» e il suono dell'espansione; in italiano o in inglese (tendina «Lingua del video»), con «Ferma il video» (serve ffmpeg; qualche minuto). «Sfondo animato…»: un unico file `~/Immagini/Universo_sfondo/universo_sfondo.html` (dati compresi) che alterna da solo il viaggio e l'universo che si gonfia, senza riquadri e con il cursore normale, per Hidamari (Ubuntu, «Pagina web») o Lively Wallpaper (Windows, da GitHub). Da riga di comando: `--video` (con `--lingua en`) e `--sfondo`.
 
 **Novità della 1.2:** la pagina si dispone da sola secondo la misura della finestra (provata da 1100 × 600 a 1920 × 1000 punti): i comandi stanno fra la colonna di sinistra e il bordo destro, il diagramma piccolo e la scheda della supernova si accorciano o spariscono se manca posto, linguette e orologio si restringono e vanno a capo, il grafico «Come cresce l'universo» e la sua legenda si fermano sopra i comandi. Nella 1.1 con lo schermo ingrandito i riquadri si sovrapponevano.
 

@@ -52,6 +52,7 @@
   body.quieto #mostra_riquadri { display: block; }
   body.salvaschermo #mostra_riquadri { display: none !important; }
   body.quieto:not(.salvaschermo) #sopra { cursor: grab; }
+  body.sfondo #sopra { cursor: default !important; }
 </style>
 </head>
 <body>
@@ -103,8 +104,12 @@ if (typeof DATI_UNIVERSO === "undefined") {
 }
 const D = DATI_UNIVERSO, P = D.par;
 const QS = new URLSearchParams(location.search);
-const QUIETO = QS.get("modo") === "salvaschermo";
+// «salvaschermo» = senza riquadri, cursore nascosto; «sfondo» (sfondo animato del desktop, file unico esportato dal
+// programma con window.MODO_FORZATO) = senza riquadri, cursore normale
+const MODO = window.MODO_FORZATO || QS.get("modo") || "";
+const QUIETO = MODO === "salvaschermo" || MODO === "sfondo";
 if (QUIETO) document.body.classList.add("quieto", "salvaschermo");
+if (MODO === "sfondo") document.body.classList.add("sfondo");
 const $ = id => document.getElementById(id);
 const virgola = (x, c = 1) => x.toFixed(c).replace(".", ",");
 const migliaia = x => Math.round(x).toLocaleString("it-IT");

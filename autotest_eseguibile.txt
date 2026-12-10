@@ -1,4 +1,4 @@
-=== AUTOTEST L'universo che accelera 1.2 – 08/12/2026 13:27:44
+=== AUTOTEST L'universo che accelera 1.3 – 08/12/2026 14:40:14
 Python 3.14.4, numpy 2.3.5, matplotlib 3.10.7+dfsg1
 --- 1. Calcoli di cosmologia (senza dati)
   OK   distanza universo di sola materia
@@ -19,7 +19,7 @@ Python 3.14.4, numpy 2.3.5, matplotlib 3.10.7+dfsg1
    · 4/6 BAO di DESI…
    · 5/6 energia oscura con w libero…
    · 6/6 età dell'universo e storia dell'espansione…
-   · calcoli finiti in 60 s
+   · calcoli finiti in 58 s
    · pronto: 1701 curve di luce di 1543 supernove, z 0.0012–2.26, 77 con le Cefeidi, DESI BAO
   OK   distanza universo di sola materia
   OK   distanza universo vuoto
@@ -50,16 +50,22 @@ BAO di DESI DR2 (universo piatto): Ω_m = 0,298 ± 0,008; supernove + DESI: curv
    · preparo il suono dell'espansione…
    · suono pronto: 42 s dal Big Bang a 42 miliardi di anni
    · salvo poster, PDF, CSV e JSON…
-   · salvati 9 file in 2026-12-08_1329
+   · salvati 9 file in 2026-12-08_1441
    · pagina: 1543 supernove, 336 kB di dati
    · pagina pronta: 1543 supernove in universo.html
+   · creo il video (4 s, 40 fotogrammi): ci vuole qualche minuto…
+   · video pronto: accelerating_universe.mp4 (0.6 MB, 5 s)
+   · video pronto: accelerating_universe.mp4 (0.6 MB)
+   · pagina: 1543 supernove, 336 kB di dati
+   · sfondo animato: /tmp/eo_autotest_z4ax_ctb/sfondo/universo_sfondo.html (388 kB)
+   · sfondo animato pronto: universo_sfondo.html
 matplotlib/axis.py:1233: UserWarning: Attempt to set non-positive xlim on a log-scaled axis will be ignored.
 matplotlib/_constrained_layout.py:151: UserWarning: constrained_layout not applied because axes sizes collapsed to zero.  Try making figure larger or Axes decorations smaller.
 --- 3. Controllo della finestra (libreria comune)
   scala 100 %: finestra 2704×1456 pixel, riga 49 px, dpi grafici 250
   scala 150 %: finestra 2704×1456 pixel, riga 73 px, dpi grafici 372
   scala 200 %: finestra 2704×1456 pixel, riga 96 px, dpi grafici 490
-  1828 controlli della finestra, 0 problemi
+  2101 controlli della finestra, 0 problemi
 --- RIASSUNTO
   OK   cosmologia di prova  – 7/7
   OK   dati caricati  – 1701 curve di luce di 1543 supernove, z 0.0012–2.26, 77 con le Cefeidi, DESI BAO
@@ -67,8 +73,10 @@ matplotlib/_constrained_layout.py:151: UserWarning: constrained_layout not appli
   OK   tutti i grafici disegnati
   OK   MCMC (3000 passi)  – Ω_m 0.30, Ω_Λ 0.61, accettati 38 %
   OK   suono dell'espansione  – 3617 kB
-  OK   poster, PDF, CSV, JSON  – poster 1115 kB
+  OK   poster, PDF, CSV, JSON  – poster 1116 kB
   OK   pagina WebGL  – 336 kB
-  OK   finestra  – 1828 controlli, 0 problemi
+  OK   video MP4 (prova di 4 s, inglese)  – 597 kB
+  OK   sfondo animato (file unico)  – 388 kB
+  OK   finestra  – 2101 controlli, 0 problemi
   OK   nessun errore nella finestra
-10/10 – AUTOTEST SUPERATO
+12/12 – AUTOTEST SUPERATO
